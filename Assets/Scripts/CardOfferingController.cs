@@ -292,6 +292,8 @@ public class CardOfferingController : MonoBehaviour
     private PreviewEntry currentHoveredPreview;
 
     public event Action<IReadOnlyList<Card>> OfferingConfirmed;
+    public event Action<IReadOnlyList<Card>> OfferingResolved;
+    private readonly List<Card> pendingResolvedCards = new List<Card>();
 
     public int OfferedCount => offeredCards.Count;
     public int MaximumCardsToOffer
@@ -510,6 +512,8 @@ public class CardOfferingController : MonoBehaviour
         if (altarFlameEffect != null)
             altarFlameEffect.PlayBurst();
 
+        pendingResolvedCards.Clear();
+        pendingResolvedCards.AddRange(confirmed);
         OfferingConfirmed?.Invoke(confirmed);
         Debug.Log($"[Offering] Confirmed {confirmed.Count} cards in staged order.");
 
@@ -531,6 +535,13 @@ public class CardOfferingController : MonoBehaviour
     /// </summary>
     private void CompleteOfferingAfterScoring()
     {
+        if (pendingResolvedCards.Count > 0)
+        {
+            var resolvedCards = new List<Card>(pendingResolvedCards);
+            pendingResolvedCards.Clear();
+            OfferingResolved?.Invoke(resolvedCards);
+        }
+
         StartCoroutine(CompleteOfferingRoutine());
     }
 
