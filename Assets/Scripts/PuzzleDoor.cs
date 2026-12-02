@@ -13,7 +13,12 @@ public class PuzzleDoor : MonoBehaviour
     public Vector3 openPosition;
     public Vector3 closedRotation;
     public Vector3 openRotation;
-    public float openDuration = 1.2f;
+    [Tooltip("Shorter times make the hatch pop open more sharply.")]
+    public float openDuration = 0.75f;
+    [Tooltip("Use a fast initial push that eases into the open stop.")]
+    public bool usePopEase = true;
+    [Range(1f, 6f)] public float popEasePower = 3.5f;
+    [Tooltip("Optional custom curve when Use Pop Ease is disabled.")]
     public AnimationCurve openCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
 
     [Header("Impact Bounce")]
@@ -71,7 +76,7 @@ public class PuzzleDoor : MonoBehaviour
 
         yield return new WaitForSeconds(0.4f);
 
-        // Animate the door to its open pose
+        // Animate the door to its open pose with a quick pop, unless a custom curve is preferred.
         if (doorTransform != null)
         {
             float elapsed = 0f;
@@ -82,7 +87,11 @@ public class PuzzleDoor : MonoBehaviour
             while (elapsed < openDuration)
             {
                 elapsed += Time.deltaTime;
-                float t = openCurve.Evaluate(Mathf.Clamp01(elapsed / openDuration));
+                float normalizedTime = Mathf.Clamp01(elapsed / openDuration);
+                float t = usePopEase
+                    ? 1f - Mathf.Pow(1f - normalizedTime, popEasePower)
+                    : openCurve.Evaluate(normalizedTime);
+
                 doorTransform.localPosition = Vector3.Lerp(startPos, openPosition, t);
                 doorTransform.localRotation = Quaternion.Slerp(startRot, targetRot, t);
                 yield return null;
