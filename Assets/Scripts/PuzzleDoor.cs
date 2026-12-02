@@ -3,7 +3,7 @@ using System.Collections;
 
 /// <summary>
 /// Attach to the door or compartment that unlocks when the switch puzzle is solved.
-/// Hook OnPuzzleSolved() into SwitchSequencePuzzle's onPuzzleSolved UnityEvent.
+/// Hook OnPuzzleSolved() into the puzzle's solved UnityEvent.
 /// </summary>
 public class PuzzleDoor : MonoBehaviour
 {
@@ -15,6 +15,16 @@ public class PuzzleDoor : MonoBehaviour
     public Vector3 openRotation;
     public float openDuration = 1.2f;
     public AnimationCurve openCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
+
+    [Header("Impact Bounce")]
+    [Tooltip("After reaching its open pose, the door rebounds slightly and settles back into that pose.")]
+    public bool bounceAfterImpact = true;
+    [Tooltip("Fraction of the opening movement used for the rebound. Small values feel like a metal hatch hitting a stop.")]
+    [Range(0f, 0.25f)] public float reboundFraction = 0.07f;
+    [Tooltip("Brief pause at the open pose before the rebound.")]
+    public float impactPause = 0.025f;
+    [Tooltip("Total time for the rebound and settle motion.")]
+    public float reboundDuration = 0.24f;
 
     [Header("Audio")]
     public AudioSource audioSource;
@@ -42,8 +52,8 @@ public class PuzzleDoor : MonoBehaviour
     }
 
     /// <summary>
-    /// Called by SwitchSequencePuzzle's onPuzzleSolved UnityEvent.
-    /// Also called on Start if puzzle was already solved in a previous run.
+    /// Called by the puzzle's solved UnityEvent.
+    /// Also called on Start if the puzzle was already solved in a previous run.
     /// </summary>
     public void OnPuzzleSolved()
     {
@@ -61,15 +71,11 @@ public class PuzzleDoor : MonoBehaviour
 
         yield return new WaitForSeconds(0.4f);
 
-        // Play open sound
-        if (audioSource != null && openClip != null)
-            audioSource.PlayOneShot(openClip);
-
-        // Animate door open
+        // Animate the door to its open pose
         if (doorTransform != null)
         {
             float elapsed = 0f;
-            Vector3    startPos = doorTransform.localPosition;
+            Vector3 startPos = doorTransform.localPosition;
             Quaternion startRot = doorTransform.localRotation;
             Quaternion targetRot = Quaternion.Euler(openRotation);
 
@@ -82,8 +88,46 @@ public class PuzzleDoor : MonoBehaviour
                 yield return null;
             }
 
-            doorTransform.localPosition    = openPosition;
-            doorTransform.localEulerAngles = openRotation;
+            doorTransform.localPosition = openPosition;
+            doorTransform.localRotation = targetRot;
+
+            // The clank lands as the hatch hits its open stop.
+            if (audioSource != null && openClip != null)
+                audioSource.PlayOneShot(openClip);
+
+            if (bounceAfterImpact && reboundFraction > 0f && reboundDuration > 0f)
+            {
+                if (impactPause > 0f)
+                    yield return new WaitForSeconds(impactPause);
+
+                Vector3 impactPosition = openPosition;
+                Quaternion impactRotation = targetRot;
+                Quaternion closedRot = Quaternion.Euler(closedRotation);
+
+                Vector3 reboundPosition = Vector3.Lerp(
+                    impactPosition, closedPosition, reboundFraction);
+                Quaternion reboundRotation = Quaternion.Slerp(
+                    impactRotation, closedRot, reboundFraction);
+
+                float reboundTime = reboundDuration * 0.42f;
+                yield return AnimateLocalPose(
+                    impactPosition, reboundPosition,
+                    impactRotation, reboundRotation,
+                    reboundTime);
+
+                yield return AnimateLocalPose(
+                    reboundPosition, impactPosition,
+                    reboundRotation, impactRotation,
+                    reboundDuration - reboundTime);
+
+                // Avoid accumulating interpolation error; leave it exactly at the authored open pose.
+                doorTransform.localPosition = openPosition;
+                doorTransform.localRotation = targetRot;
+            }
+        }
+        else if (audioSource != null && openClip != null)
+        {
+            audioSource.PlayOneShot(openClip);
         }
 
         // Reveal the reward
@@ -94,5 +138,33 @@ public class PuzzleDoor : MonoBehaviour
         }
 
         Debug.Log("[PuzzleDoor] Door opened and reward revealed.");
+    }
+
+    IEnumerator AnimateLocalPose(
+        Vector3 fromPosition,
+        Vector3 toPosition,
+        Quaternion fromRotation,
+        Quaternion toRotation,
+        float duration)
+    {
+        if (duration <= 0f)
+        {
+            doorTransform.localPosition = toPosition;
+            doorTransform.localRotation = toRotation;
+            yield break;
+        }
+
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+            doorTransform.localPosition = Vector3.Lerp(fromPosition, toPosition, t);
+            doorTransform.localRotation = Quaternion.Slerp(fromRotation, toRotation, t);
+            yield return null;
+        }
+
+        doorTransform.localPosition = toPosition;
+        doorTransform.localRotation = toRotation;
     }
 }
