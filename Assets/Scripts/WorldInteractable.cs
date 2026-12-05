@@ -34,6 +34,8 @@ public abstract class WorldInteractable : MonoBehaviour
     [Header("Interaction")]
     public InteractionType interactionType = InteractionType.Examine;
     public float interactDistance = 3.5f;
+    [Tooltip("When enabled, left-click interacts while this object is under the center reticle.")]
+    public bool clickToInteract = false;
 
     [Header("Discoverability Icon")]
     [Tooltip("How close the player needs to be before the world icon starts fading in. Icon is fully hidden outside this range.")]
@@ -89,7 +91,10 @@ public abstract class WorldInteractable : MonoBehaviour
         UpdateIcon();
 
         var kb = Keyboard.current;
-        if (_isLooking && kb != null && kb.eKey.wasPressedThisFrame)
+        var mouse = Mouse.current;
+        bool clicked = clickToInteract && mouse != null && mouse.leftButton.wasPressedThisFrame;
+        bool pressedInteract = kb != null && kb.eKey.wasPressedThisFrame;
+        if (_isLooking && (clicked || pressedInteract))
             DoInteract();
     }
 
