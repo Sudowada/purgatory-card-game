@@ -13,13 +13,32 @@ public class PuzzleDoor : MonoBehaviour
     public Vector3 openPosition;
     public Vector3 closedRotation;
     public Vector3 openRotation;
-    public float openDuration = 1.2f;
-    public AnimationCurve openCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
+
+    [Tooltip("Total time for the quick drop, impact bounce, and settle.")]
+    public float motionDuration = 0.65f;
+
+    [Tooltip("Brief pause after the unlock sound, before the panel starts moving.")]
+    public float preOpenDelay = 0.15f;
+
+    [Tooltip("How far the panel swings past its open angle when it hits.")]
+    public float impactOvershootDegrees = 4f;
+
+    [Tooltip("Small rebound toward closed before the panel settles open.")]
+    public float reboundDegrees = 1.5f;
+
+    [Tooltip("Fraction of the drop spent reaching the impact pose.")]
+    [Range(0.5f, 0.9f)]
+    public float dropFraction = 0.78f;
+
+    [Tooltip("Ease-in curve makes the panel begin gently and accelerate into the drop.")]
+    public AnimationCurve openingEase = new AnimationCurve(
+        new Keyframe(0f, 0f, 0f, 0f),
+        new Keyframe(1f, 1f, 2.2f, 2.2f));
 
     [Header("Audio")]
     public AudioSource audioSource;
-    public AudioClip   openClip;
-    public AudioClip   unlockClip;
+    public AudioClip openClip;
+    public AudioClip unlockClip;
 
     [Header("Reward")]
     [Tooltip("Object to reveal/enable when door opens (relic, item, etc.)")]
@@ -29,14 +48,12 @@ public class PuzzleDoor : MonoBehaviour
 
     void Start()
     {
-        // Set initial closed state
         if (doorTransform != null)
         {
             doorTransform.localPosition = closedPosition;
             doorTransform.localEulerAngles = closedRotation;
         }
 
-        // Hide reward until solved
         if (hiddenReward != null)
             hiddenReward.SetActive(false);
     }
@@ -55,38 +72,67 @@ public class PuzzleDoor : MonoBehaviour
     {
         _isOpen = true;
 
-        // Play unlock sound first
         if (audioSource != null && unlockClip != null)
             audioSource.PlayOneShot(unlockClip);
 
-        yield return new WaitForSeconds(0.4f);
+        yield return new WaitForSeconds(preOpenDelay);
 
-        // Play open sound
         if (audioSource != null && openClip != null)
             audioSource.PlayOneShot(openClip);
 
-        // Animate door open
         if (doorTransform != null)
         {
-            float elapsed = 0f;
-            Vector3    startPos = doorTransform.localPosition;
-            Quaternion startRot = doorTransform.localRotation;
-            Quaternion targetRot = Quaternion.Euler(openRotation);
+            Vector3 startPosition = doorTransform.localPosition;
+            Quaternion startRotation = doorTransform.localRotation;
+            Quaternion openTargetRotation = Quaternion.Euler(openRotation);
 
-            while (elapsed < openDuration)
+            GetHingeAxis(out int hingeAxis, out float openDirection);
+            Vector3 impactEuler = openRotation;
+            Vector3 reboundEuler = openRotation;
+
+            if (hingeAxis >= 0)
             {
-                elapsed += Time.deltaTime;
-                float t = openCurve.Evaluate(Mathf.Clamp01(elapsed / openDuration));
-                doorTransform.localPosition = Vector3.Lerp(startPos, openPosition, t);
-                doorTransform.localRotation = Quaternion.Slerp(startRot, targetRot, t);
-                yield return null;
+                impactEuler[hingeAxis] += openDirection * impactOvershootDegrees;
+                reboundEuler[hingeAxis] -= openDirection * reboundDegrees;
             }
 
-            doorTransform.localPosition    = openPosition;
-            doorTransform.localEulerAngles = openRotation;
+            Quaternion impactRotation = Quaternion.Euler(impactEuler);
+            Quaternion reboundRotation = Quaternion.Euler(reboundEuler);
+
+            float totalDuration = Mathf.Max(0.1f, motionDuration);
+            float dropDuration = totalDuration * Mathf.Clamp(dropFraction, 0.5f, 0.9f);
+            float bounceDuration = totalDuration * 0.12f;
+            float settleDuration = Mathf.Max(0.05f, totalDuration - dropDuration - bounceDuration);
+
+            yield return AnimatePose(
+                startPosition,
+                startRotation,
+                openPosition,
+                impactRotation,
+                dropDuration,
+                openingEase);
+
+            Vector3 reboundPosition = Vector3.Lerp(openPosition, startPosition, 0.015f);
+            yield return AnimatePose(
+                openPosition,
+                impactRotation,
+                reboundPosition,
+                reboundRotation,
+                bounceDuration,
+                EaseOutCurve());
+
+            yield return AnimatePose(
+                reboundPosition,
+                reboundRotation,
+                openPosition,
+                openTargetRotation,
+                settleDuration,
+                EaseOutCurve());
+
+            doorTransform.localPosition = openPosition;
+            doorTransform.localRotation = openTargetRotation;
         }
 
-        // Reveal the reward
         if (hiddenReward != null)
         {
             yield return new WaitForSeconds(0.3f);
@@ -94,5 +140,69 @@ public class PuzzleDoor : MonoBehaviour
         }
 
         Debug.Log("[PuzzleDoor] Door opened and reward revealed.");
+    }
+
+    IEnumerator AnimatePose(
+        Vector3 startPosition,
+        Quaternion startRotation,
+        Vector3 targetPosition,
+        Quaternion targetRotation,
+        float duration,
+        AnimationCurve curve)
+    {
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float easedT = curve != null ? curve.Evaluate(t) : t;
+
+            doorTransform.localPosition = Vector3.LerpUnclamped(startPosition, targetPosition, easedT);
+            doorTransform.localRotation = Quaternion.SlerpUnclamped(startRotation, targetRotation, easedT);
+            yield return null;
+        }
+
+        doorTransform.localPosition = targetPosition;
+        doorTransform.localRotation = targetRotation;
+    }
+
+    void GetHingeAxis(out int axis, out float direction)
+    {
+        Vector3 rotationDelta = new Vector3(
+            Mathf.DeltaAngle(closedRotation.x, openRotation.x),
+            Mathf.DeltaAngle(closedRotation.y, openRotation.y),
+            Mathf.DeltaAngle(closedRotation.z, openRotation.z));
+
+        axis = 0;
+        float largestDelta = Mathf.Abs(rotationDelta.x);
+
+        if (Mathf.Abs(rotationDelta.y) > largestDelta)
+        {
+            axis = 1;
+            largestDelta = Mathf.Abs(rotationDelta.y);
+        }
+
+        if (Mathf.Abs(rotationDelta.z) > largestDelta)
+        {
+            axis = 2;
+            largestDelta = Mathf.Abs(rotationDelta.z);
+        }
+
+        if (largestDelta < 0.01f)
+        {
+            axis = -1;
+            direction = 0f;
+            return;
+        }
+
+        direction = Mathf.Sign(rotationDelta[axis]);
+    }
+
+    AnimationCurve EaseOutCurve()
+    {
+        return new AnimationCurve(
+            new Keyframe(0f, 0f, 3f, 3f),
+            new Keyframe(1f, 1f, 0f, 0f));
     }
 }
