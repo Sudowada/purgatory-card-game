@@ -14,6 +14,7 @@ using UnityEngine.Rendering.Universal;
 public sealed class ItemDiscoveryScreen : MonoBehaviour
 {
     public static ItemDiscoveryScreen Instance { get; private set; }
+    public static bool IsShowing => Instance != null && Instance.isOpen;
 
     [Header("Layout")]
     [SerializeField] private GameObject panelRoot;
