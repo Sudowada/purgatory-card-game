@@ -24,6 +24,7 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
     [SerializeField] private Image itemImage;
     [SerializeField] private RectTransform itemVisual;
     [SerializeField] private RectTransform runeGraphic;
+    [SerializeField] private GameObject continuePrompt;
     [SerializeField] private FirstPersonController playerController;
 
     [Header("Optional background blur")]
@@ -73,6 +74,7 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
             panelRoot = null;
         }
         if (panelRoot != null) panelRoot.SetActive(false);
+        if (continuePrompt != null) continuePrompt.SetActive(false);
         if (itemVisual != null)
         {
             itemStartScale = itemVisual.localScale;
@@ -143,6 +145,7 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
         }
 
         panelRoot.SetActive(true);
+        if (continuePrompt != null) continuePrompt.SetActive(false);
         panelGroup.alpha = 0f;
         panelGroup.interactable = true;
         panelGroup.blocksRaycasts = true;
@@ -172,6 +175,7 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
         panelGroup.alpha = 1f;
         if (itemVisual != null) itemVisual.localScale = itemStartScale;
         canDismiss = true;
+        if (continuePrompt != null) continuePrompt.SetActive(true);
         revealRoutine = null;
     }
 
