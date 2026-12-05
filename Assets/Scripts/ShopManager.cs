@@ -51,6 +51,7 @@ public class ShopManager : MonoBehaviour
     private const string CollectibleSaveKey = "Purgatory.Collectibles.v1";
     public const string SlotMachineCollectible = "collectible_slot_machine";
     public const string PokerChipCollectible = "collectible_poker_chip";
+    public const string StartingGoldCoinCollectible = "collectible_starting_gold_coin";
     public int          bonusStartGold = 0;
     public int baseGoldPerRound = 3;
     public int burnCost         = 4;
@@ -204,9 +205,11 @@ public class ShopManager : MonoBehaviour
     // ── Gold ──────────────────────────────────────────────────────────────────
     public void ApplyRunStartBonuses()
     {
-        playerGold += bonusStartGold;
-        if (bonusStartGold > 0)
-            Debug.Log($"[ShopManager] Applied {bonusStartGold} bonus starting gold.");
+        int coinBonus = HasCollectible(StartingGoldCoinCollectible) ? 2 : 0;
+        int totalBonus = bonusStartGold + coinBonus;
+        playerGold += totalBonus;
+        if (totalBonus > 0)
+            Debug.Log($"[ShopManager] Applied {totalBonus} bonus starting gold ({bonusStartGold} configured + {coinBonus} from the permanent coin).");
     }
     private readonly Dictionary<RelicType, int> purchasePrices = new Dictionary<RelicType, int>();
     public int LastBaseGold { get; private set; }
