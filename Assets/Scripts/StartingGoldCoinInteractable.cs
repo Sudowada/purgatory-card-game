@@ -7,9 +7,18 @@ using UnityEngine;
 /// </summary>
 public sealed class StartingGoldCoinInteractable : WorldInteractable
 {
+    [Header("Discovery Screen")]
+    [SerializeField] private ItemDiscoveryScreen discoveryScreen;
+    [SerializeField] private Sprite previewSprite;
+    [SerializeField] private string itemDisplayName = "Prison Coin";
+    [SerializeField, TextArea(2, 4)] private string itemDescription =
+        "Gain +2 gold at the start of each run.";
+
     protected override void Start()
     {
         interactionType = InteractionType.Take;
+        clickToInteract = true;
+        interactKeyLabel = "LMB";
 
         // Hide the world coin on later visits once it has been permanently found.
         if (ShopManager.Instance != null &&
@@ -28,6 +37,14 @@ public sealed class StartingGoldCoinInteractable : WorldInteractable
         if (shop == null)
         {
             Debug.LogWarning("[StartingGoldCoin] ShopManager is missing; coin was not collected.", this);
+            return;
+        }
+
+        ItemDiscoveryScreen screen = discoveryScreen != null
+            ? discoveryScreen : ItemDiscoveryScreen.Instance;
+        if (screen == null || !screen.Show(previewSprite, itemDisplayName, itemDescription))
+        {
+            Debug.LogWarning("[StartingGoldCoin] Assign an active ItemDiscoveryScreen before collecting this coin.", this);
             return;
         }
 
