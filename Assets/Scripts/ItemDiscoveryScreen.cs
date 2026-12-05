@@ -11,6 +11,8 @@ using UnityEngine.Rendering.Universal;
 /// translucent Image, a CanvasGroup, item name/description, item image, and
 /// optional decorative rune Image in the Inspector.
 /// </summary>
+public enum DiscoveryItemCategory { Collectible, Relic }
+
 public sealed class ItemDiscoveryScreen : MonoBehaviour
 {
     public static ItemDiscoveryScreen Instance { get; private set; }
@@ -21,6 +23,10 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
     [SerializeField] private CanvasGroup panelGroup;
     [SerializeField] private TMP_Text itemNameText;
     [SerializeField] private TMP_Text descriptionText;
+    [Tooltip("TMP label inside the small red category banner.")]
+    [SerializeField] private TMP_Text categoryBannerText;
+    [Tooltip("Background Image for the small red category banner.")]
+    [SerializeField] private Image categoryBannerImage;
     [SerializeField] private Image itemImage;
     [SerializeField] private RectTransform itemVisual;
     [SerializeField] private RectTransform runeGraphic;
@@ -109,7 +115,7 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
     }
 
     /// <summary>Opens the reusable discovery screen. Returns false if not configured or already open.</summary>
-    public bool Show(Sprite sprite, string displayName, string description)
+    public bool Show(Sprite sprite, string displayName, string description, DiscoveryItemCategory category)
     {
         if (isOpen) return false;
         if (panelRoot == null || panelGroup == null)
@@ -130,6 +136,10 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
 
         if (itemNameText != null) itemNameText.text = displayName ?? string.Empty;
         if (descriptionText != null) descriptionText.text = description ?? string.Empty;
+        if (categoryBannerText != null)
+            categoryBannerText.text = category == DiscoveryItemCategory.Relic ? "RELIC" : "COLLECTIBLE";
+        if (categoryBannerImage != null)
+            categoryBannerImage.color = new Color32(143, 58, 50, 255);
         if (itemImage != null)
         {
             itemImage.sprite = sprite;
