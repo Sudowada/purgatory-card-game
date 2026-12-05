@@ -79,6 +79,13 @@ public abstract class WorldInteractable : MonoBehaviour
 
     protected virtual void Update()
     {
+        if (ItemDiscoveryScreen.IsShowing)
+        {
+            SetIconVisible(false);
+            _isLooking = false;
+            return;
+        }
+
         if (GameStateManager.Instance == null) return;
         if (GameStateManager.Instance.CurrentState != GameState.Exploration)
         {
