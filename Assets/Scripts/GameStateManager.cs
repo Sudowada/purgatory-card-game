@@ -74,6 +74,7 @@ public class GameStateManager : MonoBehaviour
 
     private void Update()
     {
+        if (ItemDiscoveryScreen.IsShowing) return;
         if (RadioInteractable.Active != null) return;
         if (!enableDebugToggle) return;
 
