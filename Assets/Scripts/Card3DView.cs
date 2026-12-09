@@ -32,6 +32,7 @@ public class Card3DView : MonoBehaviour
     [SerializeField] private TMP_Text suitBottomRightText;
     [SerializeField] private TMP_Text pointValueText;
     [SerializeField] private TMP_Text decayText;
+    [SerializeField] private TMP_FontAsset cardNumberFont;
 
     [Header("Suit Colors")]
     [SerializeField] private Color redSuitColor = new Color(0.54f, 0.12f, 0.12f);
@@ -106,6 +107,10 @@ public class Card3DView : MonoBehaviour
         int decayLevel = sourceCard.decayLevel;
         Color suitColor = IsRedSuit(suit) ? redSuitColor : blackSuitColor;
 
+        // Use the project's pixel font for card rank and point numerals.
+        ApplyNumberFont(faceValueText);
+        ApplyNumberFont(pointValueText);
+
         // Keep the original Inspector references intact.
         if (faceValueText != null)
             faceValueText.text = displayValue;
@@ -136,10 +141,12 @@ public class Card3DView : MonoBehaviour
 
                 if (lowerName.Contains("facevalue"))
                 {
+                    ApplyNumberFont(textMesh);
                     textMesh.text = displayValue;
                 }
                 else if (lowerName.Contains("pointvalue"))
                 {
+                    ApplyNumberFont(textMesh);
                     textMesh.text = pointValue.ToString();
                 }
                 else if (lowerName.Contains("suit"))
@@ -157,6 +164,18 @@ public class Card3DView : MonoBehaviour
         lastPointValue = pointValue;
         lastDecayLevel = decayLevel;
         lastSuit = suit;
+    }
+
+    private void ApplyNumberFont(TMP_Text textMesh)
+    {
+        if (textMesh == null)
+            return;
+
+        if (cardNumberFont == null)
+            cardNumberFont = Resources.Load<TMP_FontAsset>("Fonts/PixelOperator SDF");
+
+        if (cardNumberFont != null)
+            textMesh.font = cardNumberFont;
     }
 
     private void ApplyDecayVisual(TMP_Text textMesh, int decayLevel, bool fullyDecayed)
