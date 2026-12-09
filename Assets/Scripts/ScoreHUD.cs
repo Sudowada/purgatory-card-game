@@ -412,7 +412,7 @@ public class ScoreHUD : MonoBehaviour
         TextMeshProUGUI body = CreateCenteredText("Perfect Gamble Warning", box,
             new Vector2(0f, 24f), new Vector2(530f, 100f), 20f,
             new Color(0.88f, 0.86f, 0.80f));
-        body.text = "Replace your entire hand, including decayed and rotten cards?\\nYou will draw a fresh hand, but lose every card currently held.\\nThis can only be used once per round.";
+        body.text = "Replace your entire hand, including decayed and rotten cards?\nYou will draw a fresh hand, but lose every card currently held.\nThis can only be used once per round.";
         body.enableWordWrapping = true;
         CreateCenteredButton("Confirm Perfect Gamble", box, new Vector2(-112f, -94f),
             new Vector2(190f, 48f), "GAMBLE", ConfirmPerfectGamble);
