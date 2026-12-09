@@ -54,20 +54,27 @@ public static class ComboEvaluator
         int   nextTierAt;
         float nextTierMult;
  
-        if (difference < 0)
+        bool tinySeesawLoss = difference < 0 &&
+            RelicSystem.Instance != null &&
+            RelicSystem.Instance.HasRelic(RelicType.TinySeesaw);
+        int tierDifference = tinySeesawLoss ? Mathf.Abs(difference) : difference;
+
+        if (difference < 0 && !tinySeesawLoss)
         {
             tierMult = 0.25f; diffDots = 0; diffDotStr = "X";
             nextTierAt = -difference; nextTierMult = 1.00f;
         }
-        else if (difference <= 2)  { tierMult=1.00f; diffDots=1; diffDotStr="*";        nextTierAt=3 -difference; nextTierMult=1.25f; }
-        else if (difference <= 5)  { tierMult=1.25f; diffDots=2; diffDotStr="**";       nextTierAt=6 -difference; nextTierMult=1.50f; }
-        else if (difference <= 9)  { tierMult=1.50f; diffDots=3; diffDotStr="***";      nextTierAt=10-difference; nextTierMult=2.00f; }
-        else if (difference <= 14) { tierMult=2.00f; diffDots=4; diffDotStr="****";     nextTierAt=15-difference; nextTierMult=2.50f; }
-        else if (difference <= 19) { tierMult=2.50f; diffDots=5; diffDotStr="*****";    nextTierAt=20-difference; nextTierMult=3.00f; }
-        else if (difference <= 24) { tierMult=3.00f; diffDots=6; diffDotStr="******";   nextTierAt=25-difference; nextTierMult=3.75f; }
-        else if (difference <= 30) { tierMult=3.75f; diffDots=7; diffDotStr="*******";  nextTierAt=31-difference; nextTierMult=5.00f; }
-        else                       { tierMult=5.00f; diffDots=8; diffDotStr="********"; nextTierAt=-1;            nextTierMult=5.00f; }
+        else if (tierDifference <= 2)  { tierMult=1.00f; diffDots=1; diffDotStr="*";        nextTierAt=3 -tierDifference; nextTierMult=1.25f; }
+        else if (tierDifference <= 5)  { tierMult=1.25f; diffDots=2; diffDotStr="**";       nextTierAt=6 -tierDifference; nextTierMult=1.50f; }
+        else if (tierDifference <= 9)  { tierMult=1.50f; diffDots=3; diffDotStr="***";      nextTierAt=10-tierDifference; nextTierMult=2.00f; }
+        else if (tierDifference <= 14) { tierMult=2.00f; diffDots=4; diffDotStr="****";     nextTierAt=15-tierDifference; nextTierMult=2.50f; }
+        else if (tierDifference <= 19) { tierMult=2.50f; diffDots=5; diffDotStr="*****";    nextTierAt=20-tierDifference; nextTierMult=3.00f; }
+        else if (tierDifference <= 24) { tierMult=3.00f; diffDots=6; diffDotStr="******";   nextTierAt=25-tierDifference; nextTierMult=3.75f; }
+        else if (tierDifference <= 30) { tierMult=3.75f; diffDots=7; diffDotStr="*******";  nextTierAt=31-tierDifference; nextTierMult=5.00f; }
+        else                           { tierMult=5.00f; diffDots=8; diffDotStr="********"; nextTierAt=-1;            nextTierMult=5.00f; }
  
+        RelicSystem.Instance?.SetTinySeesawCurrentMultiplier(tierMult);
+
         // ── Built-in +Mult (available even with no relics) ───────────────────
         // The strongest detected combo may hide smaller patterns. Reward each
         // relevant pattern independently instead of relying only on ComboType.
@@ -80,7 +87,7 @@ public static class ComboEvaluator
             additiveMult += 5f;
  
         // ── Penalty calculation ───────────────────────────────────────────────
-        bool isPenalty     = difference < 0;
+        bool isPenalty     = difference < 0 && !tinySeesawLoss;
         int  penaltyAmount = 0;
         if (isPenalty)
         {
@@ -112,7 +119,7 @@ public static class ComboEvaluator
             : nextTierAt == -1 ? " [MAX]" : "";
         string desc = isPenalty
             ? $"{comboLabel} | PENALTY diff:{difference} | -{penaltyAmount}"
-            : $"{comboLabel} | diff:+{difference}{diffDotStr} | {points} POINTS · +{additiveMult:0.##} +MULT · x{tierMult:0.##} DIFF xMULT{decayNote}{nextHint}";
+            : $"{comboLabel} | diff:{(difference >= 0 ? "+" : "")}{difference}{diffDotStr} | {points} POINTS · +{additiveMult:0.##} +MULT · x{tierMult:0.##} DIFF xMULT{decayNote}{nextHint}";
  
         return new ComboResult
         {
