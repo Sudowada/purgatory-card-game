@@ -108,7 +108,7 @@ public class RelicSystem : MonoBehaviour
         if (relic != null) relic.description = MakeRelicStatic(RelicType.CardCycler).description;
     }
 
-    /// <summary>Builds an owned relic description with its live Mult/xMult in red.</summary>
+    /// <summary>Builds an owned relic description with its live Mult/Mult in red.</summary>
     public string GetRelicDescription(Relic relic)
     {
         if (relic == null) return "";
@@ -140,14 +140,14 @@ public class RelicSystem : MonoBehaviour
             RelicType.CrackedButton => $"Current: +{_ranksPlayedThisBattle.Count * 2} Mult",
             RelicType.BarbedThimble => $"Current: +{_barbedThimbleMultThisBattle:0.##} Mult",
             RelicType.TurnInvestor => $"Current: +{(ShopManager.Instance != null ? ShopManager.Instance.playerGold / 5 * 2 : 0)} Mult",
-            RelicType.BentRuler => $"Current: x{1f + earned:0.00} xMult",
-            RelicType.BrokenVase => $"Current: +{earned:0.##} xMult",
-            RelicType.TinySeesaw => $"Current: x{_tinySeesawCurrentMultiplier:0.00} xMult",
-            RelicType.LoneWolf => $"Current: +{earned:0.##} xMult",
-            RelicType.GrindCore => $"Current: +{earned:0.##} xMult",
-            RelicType.HighValueInvest => $"Current: +{earned:0.##} xMult",
-            RelicType.TimeEngine => $"Current: +{earned:0.##} xMult",
-            RelicType.ComboBank => $"Current: +{_comboBankBonus:0.##} xMult",
+            RelicType.BentRuler => $"Current: x{1f + earned:0.00} Mult",
+            RelicType.BrokenVase => $"Current: +{earned:0.##} Mult",
+            RelicType.TinySeesaw => $"Current: x{_tinySeesawCurrentMultiplier:0.00} Mult",
+            RelicType.LoneWolf => $"Current: +{earned:0.##} Mult",
+            RelicType.GrindCore => $"Current: +{earned:0.##} Mult",
+            RelicType.HighValueInvest => $"Current: +{earned:0.##} Mult",
+            RelicType.TimeEngine => $"Current: +{earned:0.##} Mult",
+            RelicType.ComboBank => $"Current: +{_comboBankBonus:0.##} Mult",
             _ => ""
         };
     }
@@ -203,7 +203,7 @@ public class RelicSystem : MonoBehaviour
     {
         switch (type)
         {
-            // xMult is intentionally rare: the difference tier remains the
+            // Mult is intentionally rare: the difference tier remains the
             // reliable source of multiplicative power for every build.
             case RelicType.DuelistsCode:
             case RelicType.LoneWolf:
@@ -221,7 +221,7 @@ public class RelicSystem : MonoBehaviour
             case RelicType.TinySeesaw:
             case RelicType.BarbedWire:
                 return RelicRarity.Rare;
-            // Loaded Dice and Turn Investor give +Mult, not xMult.
+            // Loaded Dice and Turn Investor give +Mult, not Mult.
             case RelicType.LoadedDice:
             case RelicType.TurnInvestor:
             case RelicType.RerollToken: return RelicRarity.Uncommon;
@@ -365,7 +365,7 @@ public class RelicSystem : MonoBehaviour
         if (type == RelicType.PerfectGamble)
             gamblerDiscardAvailable = true;
         if (type == RelicType.BentRuler)
-            GainMult(RelicType.BentRuler, 0.1f); // starts at x1.1 xMult
+            GainMult(RelicType.BentRuler, 0.1f); // starts at x1.1 Mult
         if (type == RelicType.TacticalDelay)
             _tacticalBonusNextHand = false; // first played hand is the half-Points hand
         if (type == RelicType.SmallMult) RollCrackedAbacus();
@@ -530,7 +530,7 @@ public class RelicSystem : MonoBehaviour
                 _ranksPlayedThisBattle.Add(card.cardValue);
 
         // Tactical Delay's preview is deterministic. Only a *committed* offer
-        // advances the phase. Apply half Points before +Mult, xMult and tier xMult,
+        // advances the phase. Apply half Points before +Mult, Mult and tier Mult,
         // never by halving the final score or changing individual card identities.
         bool tacticalActive = HasRelic(RelicType.TacticalDelay);
         bool tacticalBonusThisHand = tacticalActive && _tacticalBonusNextHand;
@@ -657,7 +657,7 @@ public class RelicSystem : MonoBehaviour
         // Bent Ruler starts at x1.1; a qualifying committed offer adds a stack.
         // Previews include the stack that the committed hand will earn.
         mulMult *= persistentMult + (bentRulerStackThisHand && !consumeOneShotEffects ? 0.1f : 0f);
-        // ── Persistent xMult: harder-to-find, run-scaling relics ─────────────
+        // ── Persistent Mult: harder-to-find, run-scaling relics ─────────────
         // ── ComboBank ─────────────────────────────────────────────────────────
         if (HasRelic(RelicType.ComboBank) && _comboBankBonus > 0)
             mulMult *= (1f + _comboBankBonus);
@@ -700,7 +700,7 @@ public class RelicSystem : MonoBehaviour
         result.additiveMult       = addMult;
         result.multiplicativeMult = mulMult;
         result.flatBonus = flatBonus;
-        // ── FINAL: Points × +Mult × xMult × Difference xMult + flat ──────────
+        // ── FINAL: Points × +Mult × Mult × Difference Mult + flat ──────────
         int finalScore = Mathf.Max(0,
             Mathf.RoundToInt(result.points * addMult * mulMult * result.tierMult) + flatBonus);
         string pokerChipMessage = "";
@@ -788,7 +788,7 @@ public class RelicSystem : MonoBehaviour
             "Burnt Match", "+30 Points if all played cards share a suit.",
             "One flare in the dark."),
         RelicType.BentRuler => new Relic(type, RelicCategory.ComboEngine,
-            "Bent Ruler", "Starts at x1.1. Win by 1–3: +0.1 xMult. Stacks.",
+            "Bent Ruler", "Starts at x1.1. Win by 1–3: +0.1 Mult. Stacks.",
             "The measure was never straight."),
         RelicType.FinalImpression => new Relic(type, RelicCategory.DecayManipulation,
             "Final Impression", "+20 face value per fully rotted card played.",
@@ -839,7 +839,7 @@ public class RelicSystem : MonoBehaviour
             "Ace in the Hole", "+20 Points per Ace.",
             "One last card kept from the guards."),
         RelicType.FourthHand      => new Relic(type, RelicCategory.RuleChanger,       "Extra Finger",     "Play up to 4 cards.",                                        "More hands, more suffering."),
-        RelicType.DuelistsCode    => new Relic(type, RelicCategory.RuleChanger,       "Duelist's Code",   "Play 1 card per hand; x3 xMult.",                        "One blow, decisive."),
+        RelicType.DuelistsCode    => new Relic(type, RelicCategory.RuleChanger,       "Duelist's Code",   "Play 1 card per hand; x3 Mult.",                        "One blow, decisive."),
         RelicType.PerfectGamble   => new Relic(type, RelicCategory.RuleChanger,       "Perfect Gamble",   "Once per round, discard and redraw your hand.",                "Burn it all. Start clean."),
         RelicType.ComboMachine    => new Relic(type, RelicCategory.RuleChanger,       "Combo Machine",    "Pairs count as Three of a Kind.",                                     "Two becomes three in purgatory."),
         RelicType.CardCycler      => new Relic(type, RelicCategory.RuleChanger,       "Card Cycler",      "+1 Mult per 4 cards drawn.",                           "Motion is survival."),
@@ -855,19 +855,19 @@ public class RelicSystem : MonoBehaviour
         RelicType.HighRoller      => new Relic(type, RelicCategory.ComboEngine,       "High Roller",      "+5 Points per card with face value ≥10.",          "Only royalty survives."),
         RelicType.OddCollector    => new Relic(type, RelicCategory.ComboEngine,       "Odd Collector",    "+2 Mult per odd card played.",                    "The odd ones hold the power."),
         RelicType.EvenMaster      => new Relic(type, RelicCategory.ComboEngine,       "Even Master",      "+2 Mult per even card played.",                   "Balance is strength."),
-        RelicType.ComboBank       => new Relic(type, RelicCategory.ComboEngine,       "Combo Bank",       "+0.1 xMult per unused combo each round.",          "Patience compounds interest."),
-        RelicType.LoneWolf        => new Relic(type, RelicCategory.ScalingMultiplier, "Lone Wolf",        "Single-card play: +0.2 persistent xMult.", "Alone, unbowed."),
+        RelicType.ComboBank       => new Relic(type, RelicCategory.ComboEngine,       "Combo Bank",       "+0.1 Mult per unused combo each round.",          "Patience compounds interest."),
+        RelicType.LoneWolf        => new Relic(type, RelicCategory.ScalingMultiplier, "Lone Wolf",        "Single-card play: +0.2 persistent Mult.", "Alone, unbowed."),
         RelicType.TurnInvestor    => new Relic(type, RelicCategory.ScalingMultiplier, "Turn Investor",    "+2 Mult per 5 gold held.",                     "Every breath is compounding interest."),
-        RelicType.GrindCore       => new Relic(type, RelicCategory.ScalingMultiplier, "Grind Core",       "Win streak: +0.1 persistent xMult per win.",            "Momentum is everything."),
+        RelicType.GrindCore       => new Relic(type, RelicCategory.ScalingMultiplier, "Grind Core",       "Win streak: +0.1 persistent Mult per win.",            "Momentum is everything."),
         RelicType.PerfectHand     => new Relic(type, RelicCategory.ScalingMultiplier, "Perfect Hand",     "No decayed cards played: +10 score.",                 "Purity has its rewards."),
-        RelicType.HighValueInvest => new Relic(type, RelicCategory.ScalingMultiplier, "High Value Fund",  "+0.05 persistent xMult per rank 10+ card played.",       "Invest in excellence."),
-        RelicType.TimeEngine      => new Relic(type, RelicCategory.ScalingMultiplier, "Time Engine",      "+0.08 xMult per elapsed round.",                               "Purgatory is patient."),
+        RelicType.HighValueInvest => new Relic(type, RelicCategory.ScalingMultiplier, "High Value Fund",  "+0.05 persistent Mult per rank 10+ card played.",       "Invest in excellence."),
+        RelicType.TimeEngine      => new Relic(type, RelicCategory.ScalingMultiplier, "Time Engine",      "+0.08 Mult per elapsed round.",                               "Purgatory is patient."),
         RelicType.AnchorCard      => new Relic(type, RelicCategory.CardManipulation,  "Anchor Card",      "Lowest-value card is immune to decay.",                           "One thing holds."),
-        RelicType.GoldenCard      => new Relic(type, RelicCategory.CardManipulation,  "Golden Card",      "One random card each round: x10 xMult when played.",     "Fortune favours the desperate."),
+        RelicType.GoldenCard      => new Relic(type, RelicCategory.CardManipulation,  "Golden Card",      "One random card each round: x10 Mult when played.",     "Fortune favours the desperate."),
         RelicType.DrawReactor     => new Relic(type, RelicCategory.CardManipulation,  "Draw Reactor",     "Pair or better: draw 1 card.",                        "Momentum feeds momentum."),
         RelicType.ValueLock       => new Relic(type, RelicCategory.CardManipulation,  "Value Lock",       "Your highest-value card cannot decay.",                                "The crown is protected."),
-        RelicType.GlassCannon     => new Relic(type, RelicCategory.RiskChallenge,     "Glass Cannon",     "Enemy face value doubles each round; x3 xMult.",         "Everything to gain. Everything to lose."),
-        RelicType.DoubleDecay     => new Relic(type, RelicCategory.RiskChallenge,     "Double Decay",     "Enemy attacks: +1 target, double decay; x2 xMult.",            "Rot faster. Score harder."),
+        RelicType.GlassCannon     => new Relic(type, RelicCategory.RiskChallenge,     "Glass Cannon",     "Enemy face value doubles each round; x3 Mult.",         "Everything to gain. Everything to lose."),
+        RelicType.DoubleDecay     => new Relic(type, RelicCategory.RiskChallenge,     "Double Decay",     "Enemy attacks: +1 target, double decay; x2 Mult.",            "Rot faster. Score harder."),
         RelicType.SootRag          => new Relic(type, RelicCategory.DecayManipulation, "Soot Rag",          "+3 Points per decay stack on played cards.", "The ash clings to everything."),
         RelicType.DiscardMult      => new Relic(type, RelicCategory.ScalingMultiplier, "Discard Counter",   "+6 Mult per discard used this battle.", "Every lost card leaves a mark."),
         RelicType.PlasticSpoon     => new Relic(type, RelicCategory.ComboEngine,       "Plastic Spoon",     "+1 Point per hand played.", "Cheap, but still useful."),
@@ -886,7 +886,7 @@ public class RelicSystem : MonoBehaviour
         RelicType.Scorecard        => new Relic(type, RelicCategory.ComboEngine,       "Scorecard",        "Win by 1–3: +2 Points per played card.", "Every narrow win counts."),
         RelicType.PennyJar        => new Relic(type, RelicCategory.ScalingMultiplier, "Penny Jar", "+1 gold per reroll.", "It never stays empty."),
         RelicType.InterestSlip    => new Relic(type, RelicCategory.ScalingMultiplier, "Interest Slip", "Battle reward: +1 gold per 10 held.", "Small sums grow."),
-        RelicType.BrokenVase    => new Relic(type, RelicCategory.ScalingMultiplier, "Broken Vase", "Each loss: +0.1 xMult. Stacks.", "A crack for every defeat."),
+        RelicType.BrokenVase    => new Relic(type, RelicCategory.ScalingMultiplier, "Broken Vase", "Each loss: +0.1 Mult. Stacks.", "A crack for every defeat."),
         RelicType.PunchedTicket => new Relic(type, RelicCategory.RuleChanger, "Punched Ticket", "Each loss: +2 gold.", "A poor hand still buys supper."),
         RelicType.TinySeesaw => new Relic(type, RelicCategory.ScalingMultiplier, "Tiny Seesaw", "Losses use the tier matching the shortfall.", "The lower side rises."),
         RelicType.BarbedWire => new Relic(type, RelicCategory.RiskChallenge, "Barbed Wire", "Enemy face value +20; x3 Mult.", "Every strand bites."),
@@ -922,8 +922,8 @@ public class RelicSystem : MonoBehaviour
                                          has(RelicType.DiamondSeal)    ? "Synergy: Diamond Points and Mult" :
                                          has(RelicType.ClubSeal)       ? "Synergy: Club Points and Mult" : "",
             RelicType.NecromancyRelic => has(RelicType.DoubleDecay)    ? "Synergy: Double Decay" : "",
-            RelicType.ComboBank       => has(RelicType.TurnInvestor)   ? "Synergy: Gold-backed +Mult with scaling xMult" : "",
-            RelicType.TimeEngine      => has(RelicType.TurnInvestor)   ? "Synergy: +Mult from gold, xMult from time" :
+            RelicType.ComboBank       => has(RelicType.TurnInvestor)   ? "Synergy: Gold-backed +Mult with scaling Mult" : "",
+            RelicType.TimeEngine      => has(RelicType.TurnInvestor)   ? "Synergy: +Mult from gold, Mult from time" :
                                          has(RelicType.GrindCore)      ? "Synergy: Win streak + time" : "",
             RelicType.HighRoller      => has(RelicType.PairAddict)     ? "Note: Royals are low-pt cards" : "",
             RelicType.AnchorCard      => has(RelicType.ValueLock)      ? "Synergy: Double protection!" : "",
@@ -940,26 +940,26 @@ public class RelicSystem : MonoBehaviour
                                          has(RelicType.CouponStub)     ? "Synergy: Cheaper rerolls pay gold" :
                                          has(RelicType.CoinFlip)        ? "Synergy: Coin Flip rerolls pay gold" : "",
             RelicType.InterestSlip    => has(RelicType.TurnInvestor)   ? "Synergy: Gold adds interest and +Mult" : "",
-            RelicType.BrokenVase       => has(RelicType.PunchedTicket)  ? "Synergy: Losses add xMult and gold" : "",
-            RelicType.PunchedTicket    => has(RelicType.BrokenVase)     ? "Synergy: Losses add gold and xMult" :
+            RelicType.BrokenVase       => has(RelicType.PunchedTicket)  ? "Synergy: Losses add Mult and gold" : "",
+            RelicType.PunchedTicket    => has(RelicType.BrokenVase)     ? "Synergy: Losses add gold and Mult" :
                                          has(RelicType.TinySeesaw)     ? "Synergy: Losses score and pay gold" : "",
             RelicType.TinySeesaw       => has(RelicType.BrokenVase) && has(RelicType.PunchedTicket)
-                                         ? "Synergy: Loss scores, pays gold, stacks xMult" :
-                                         has(RelicType.BrokenVase)      ? "Synergy: Losses score and stack xMult" :
+                                         ? "Synergy: Loss scores, pays gold, stacks Mult" :
+                                         has(RelicType.BrokenVase)      ? "Synergy: Losses score and stack Mult" :
                                          has(RelicType.PunchedTicket)   ? "Synergy: Losses score and pay gold" : "",
-            RelicType.BarbedWire => has(RelicType.GlassCannon)   ? "Synergy: Enemy +20 then doubles; x9 xMult" : "",
+            RelicType.BarbedWire => has(RelicType.GlassCannon)   ? "Synergy: Enemy +20 then doubles; x9 Mult" : "",
             RelicType.CouponStub      => has(RelicType.LoadedDice)     ? "Synergy: Cheaper rerolls still stack Mult" :
                                          has(RelicType.RerollToken)    ? "Synergy: Free rerolls plus a paid discount" : "",
             RelicType.LuckyPenny      => has(RelicType.LoadedDice)     ? "Synergy: Rerolls stack Mult and Rare odds" :
                                          has(RelicType.CoinFlip)       ? "Synergy: Free rerolls improve Rare odds" : "",
             RelicType.LooseThread     => has(RelicType.TailorsNeedle)  ? "Synergy: Same-suit Mult stacks" :
                                          has(RelicType.BurntMatch)     ? "Synergy: Suit Points and Mult" : "",
-            RelicType.Scorecard       => has(RelicType.BentRuler)      ? "Synergy: Narrow wins stack xMult and Points" :
+            RelicType.Scorecard       => has(RelicType.BentRuler)      ? "Synergy: Narrow wins stack Mult and Points" :
                                          has(RelicType.RationTicket)   ? "Synergy: Narrow wins pay gold and Points" : "",
-            RelicType.BentRuler       => has(RelicType.Scorecard)      ? "Synergy: Narrow wins stack xMult and Points" :
+            RelicType.BentRuler       => has(RelicType.Scorecard)      ? "Synergy: Narrow wins stack Mult and Points" :
                                          has(RelicType.RationTicket)   ? "Synergy: Narrow wins pay gold" : "",
             RelicType.RationTicket    => has(RelicType.Scorecard)      ? "Synergy: Narrow wins pay gold and Points" :
-                                         has(RelicType.BentRuler)      ? "Synergy: Narrow wins stack xMult" : "",
+                                         has(RelicType.BentRuler)      ? "Synergy: Narrow wins stack Mult" : "",
             _ => ""
         };
     }
