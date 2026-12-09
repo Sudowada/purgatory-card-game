@@ -152,6 +152,7 @@ public class RelicSystem : MonoBehaviour
     private HashSet<ComboType> _combosSeenThisRun = new HashSet<ComboType>();
     private float _comboBankBonus = 0f;
     public bool gamblerDiscardAvailable = false;
+    public bool CanUsePerfectGamble => HasRelic(RelicType.PerfectGamble) && gamblerDiscardAvailable;
     public int  goldenCardIndex         = -1;
     private bool _goldenCardInPlay      = false;
     // Tactical Delay alternates on committed offers: half Points, then +2 Mult.
@@ -195,10 +196,10 @@ public class RelicSystem : MonoBehaviour
     {
         switch (suit)
         {
-            case "♠": return HasRelic(RelicType.SpadeSeal) ? 15 : 0;
-            case "♥": return HasRelic(RelicType.HeartSeal) ? 15 : 0;
-            case "♦": return HasRelic(RelicType.DiamondSeal) ? 15 : 0;
-            case "♣": return HasRelic(RelicType.ClubSeal) ? 15 : 0;
+            case "": return HasRelic(RelicType.SpadeSeal) ? 15 : 0;
+            case "": return HasRelic(RelicType.HeartSeal) ? 15 : 0;
+            case "": return HasRelic(RelicType.DiamondSeal) ? 15 : 0;
+            case "": return HasRelic(RelicType.ClubSeal) ? 15 : 0;
             default: return 0;
         }
     }
@@ -225,6 +226,12 @@ public class RelicSystem : MonoBehaviour
             gamblerDiscardAvailable = true;
         if (type == RelicType.TacticalDelay)
             _tacticalBonusNextHand = false; // first played hand is the half-Points hand
+    }
+    public bool TryConsumePerfectGamble()
+    {
+        if (!CanUsePerfectGamble) return false;
+        gamblerDiscardAvailable = false;
+        return true;
     }
     private void Recalculate()
     {
@@ -345,9 +352,9 @@ public class RelicSystem : MonoBehaviour
             AudioManager.Instance?.Play("ui_click");
         }
     }
-    // ─────────────────────────────────────────────────────────────────────────
-    // SCORE MODIFIERS — NEW Points × AdditiveMult × MultiplicativeMult × TierMult
-    // ─────────────────────────────────────────────────────────────────────────
+    // �������������������������������������������������������������������������
+    // SCORE MODIFIERS - NEW Points x AdditiveMult x MultiplicativeMult x TierMult
+    // �������������������������������������������������������������������������
     private static bool HasThreeConsecutiveRanks(List<Card> cards)
     {
         if (cards == null || cards.Count < 3) return false;
@@ -459,49 +466,49 @@ public class RelicSystem : MonoBehaviour
         float mulMult = 1f;                    // relic multiplicative stack
         if (HasRelic(RelicType.BentRuler) && result.difference >= 1 && result.difference <= 3)
             mulMult *= 1.5f;
-        // ── Persistent xMult: harder-to-find, run-scaling relics ─────────────
+        // �� Persistent xMult: harder-to-find, run-scaling relics �������������
         mulMult *= persistentMult;
-        // ── ComboBank ─────────────────────────────────────────────────────────
+        // �� ComboBank ���������������������������������������������������������
         if (HasRelic(RelicType.ComboBank) && _comboBankBonus > 0)
             mulMult *= (1f + _comboBankBonus);
-        // ── DuelistsCode: ×3 multiplicative if 1 card ────────────────────────
+        // �� DuelistsCode: x3 multiplicative if 1 card ������������������������
         if (HasRelic(RelicType.DuelistsCode) && cards?.Count == 1)
             mulMult *= 3f;
-        // ── GlassCannon: ×3 multiplicative ───────────────────────────────────
+        // �� GlassCannon: x3 multiplicative �����������������������������������
         if (HasRelic(RelicType.GlassCannon))
             mulMult *= 3f;
-        // ── DoubleDecay: ×2 multiplicative ───────────────────────────────────
+        // �� DoubleDecay: x2 multiplicative �����������������������������������
         if (HasRelic(RelicType.DoubleDecay))
             mulMult *= 2f;
-        // ── RotAlchemist: each decay stack adds +15% to additiveMult ─────────
+        // �� RotAlchemist: each decay stack adds +15% to additiveMult ���������
         if (HasRelic(RelicType.RotAlchemist) && cards != null)
             addMult += cards.Sum(c => c.decayLevel) * 0.15f;
-        // ── PairAddict: triples additive mult for pairs ───────────────────────
+        // �� PairAddict: triples additive mult for pairs �����������������������
         if (HasRelic(RelicType.PairAddict) &&
             (result.combo == ComboType.Pair || result.combo == ComboType.TwoPair))
             addMult += result.additiveMult * 2f;
-        // ── ComboMachine: pair → three-of-a-kind additive bridge ─────────────
+        // �� ComboMachine: pair  three-of-a-kind additive bridge �������������
         if (HasRelic(RelicType.ComboMachine) && result.combo == ComboType.Pair)
             addMult += 0.7f;
-        // ── LowCardGenius: all cards ≤4 → double additive mult ───────────────
+        // �� LowCardGenius: all cards �4  double additive mult ���������������
         if (HasRelic(RelicType.LowCardGenius) && cards != null)
             if (cards.All(c => c.cardValue <= 4))
                 addMult *= 2f;
-        // ── PerfectHand: no decayed cards → +10 flat after formula ───────────
+        // �� PerfectHand: no decayed cards  +10 flat after formula �����������
         int flatBonus = 0;
         if (HasRelic(RelicType.PerfectHand) && cards != null && !cards.Any(c => c.isDecayed))
             flatBonus += 10;
-        // ── GoldenCard: ×10 multiplicative ───────────────────────────────────
+        // �� GoldenCard: x10 multiplicative �����������������������������������
         if (HasRelic(RelicType.GoldenCard) && _goldenCardInPlay)
         {
             mulMult *= 10f;
             if (consumeOneShotEffects) _goldenCardInPlay = false;
         }
-        // ── Store back for HUD display ────────────────────────────────────────
+        // �� Store back for HUD display ����������������������������������������
         result.additiveMult       = addMult;
         result.multiplicativeMult = mulMult;
         result.flatBonus = flatBonus;
-        // ── FINAL: Points × +Mult × xMult × Difference xMult + flat ──────────
+        // �� FINAL: Points x +Mult x xMult x Difference xMult + flat ����������
         int finalScore = Mathf.Max(0,
             Mathf.RoundToInt(result.points * addMult * mulMult * result.tierMult) + flatBonus);
         string pokerChipMessage = "";
@@ -526,15 +533,15 @@ public class RelicSystem : MonoBehaviour
         // distinct scoring ingredients shown in ScoreHUD.
         result.description =
             $"{result.comboName} | DIFF +{result.difference} | " +
-            $"{result.points:N0} POINTS · +{addMult:0.##} +MULT · " +
-            $"x{mulMult:0.##} xMULT · x{result.tierMult:0.##} DIFF xMULT" +
+            $"{result.points:N0} POINTS � +{addMult:0.##} +MULT � " +
+            $"x{mulMult:0.##} xMULT � x{result.tierMult:0.##} DIFF xMULT" +
             (tacticalActive ? (tacticalBonusThisHand
                 ? " | TACTICAL DELAY: +2 MULT"
                 : " | TACTICAL DELAY: HALF POINTS") : "") +
             pokerChipMessage;
         return finalScore;
     }
-    // ── Rot threshold modifier (called from Card.InitCardStats) ───────────────
+    // �� Rot threshold modifier (called from Card.InitCardStats) ���������������
     public int GetRotThreshold(int baseThreshold)
     {
         // Future relics that buff rot threshold go here
@@ -589,7 +596,7 @@ public class RelicSystem : MonoBehaviour
             "Burnt Match", "Gain +30 Points when all played cards share the same suit.",
             "One flare in the dark."),
         RelicType.BentRuler => new Relic(type, RelicCategory.ComboEngine,
-            "Bent Ruler", "Gain x1.5 Mult when your played cards beat the enemy by 1–3.",
+            "Bent Ruler", "Gain x1.5 Mult when your played cards beat the enemy by 1-3.",
             "The measure was never straight."),
         RelicType.FinalImpression => new Relic(type, RelicCategory.DecayManipulation,
             "Final Impression", "Each fully rotted card played gains +20 face value.",
@@ -652,8 +659,8 @@ public class RelicSystem : MonoBehaviour
         RelicType.Purifier        => new Relic(type, RelicCategory.DecayManipulation, "Purifier",         "After each turn, remove 1 decay from your most-decayed card.",        "Something resists the rot."),
         RelicType.NecromancyRelic => new Relic(type, RelicCategory.DecayManipulation, "Necromancy",       "Fully rotten cards gain +8 point value when scored.",                 "The dead serve willingly."),
         RelicType.PairAddict      => new Relic(type, RelicCategory.ComboEngine,       "Pair Addict",      "Playing a Pair or Two Pair triples the base +Mult.",                                "Symmetry is sacred."),
-        RelicType.LowCardGenius   => new Relic(type, RelicCategory.ComboEngine,       "Low Card Genius",  "If all played cards are ≤4, double your +Mult.",         "Weakness weaponised."),
-        RelicType.HighRoller      => new Relic(type, RelicCategory.ComboEngine,       "High Roller",      "Cards with face value ≥10 each contribute +5 bonus points.",          "Only royalty survives."),
+        RelicType.LowCardGenius   => new Relic(type, RelicCategory.ComboEngine,       "Low Card Genius",  "If all played cards are �4, double your +Mult.",         "Weakness weaponised."),
+        RelicType.HighRoller      => new Relic(type, RelicCategory.ComboEngine,       "High Roller",      "Cards with face value �10 each contribute +5 bonus points.",          "Only royalty survives."),
         RelicType.OddCollector    => new Relic(type, RelicCategory.ComboEngine,       "Odd Collector",    "Each odd-valued card played adds +2 Mult.",                    "The odd ones hold the power."),
         RelicType.EvenMaster      => new Relic(type, RelicCategory.ComboEngine,       "Even Master",      "Each even-valued card played adds +2 Mult.",                   "Balance is strength."),
         RelicType.ComboBank       => new Relic(type, RelicCategory.ComboEngine,       "Combo Bank",       "Each unused combo type grows your xMult by 0.1 per round.",          "Patience compounds interest."),
@@ -667,7 +674,7 @@ public class RelicSystem : MonoBehaviour
         RelicType.GoldenCard      => new Relic(type, RelicCategory.CardManipulation,  "Golden Card",      "One random card each round grants x10 xMult if played.",     "Fortune favours the desperate."),
         RelicType.DrawReactor     => new Relic(type, RelicCategory.CardManipulation,  "Draw Reactor",     "Playing a Pair or better draws 1 extra card.",                        "Momentum feeds momentum."),
         RelicType.ValueLock       => new Relic(type, RelicCategory.CardManipulation,  "Value Lock",       "Your highest-value card cannot decay.",                                "The crown is protected."),
-        RelicType.GlassCannon     => new Relic(type, RelicCategory.RiskChallenge,     "Glass Cannon",     "Enemy face value doubles each round — gain x3 xMult.",         "Everything to gain. Everything to lose."),
+        RelicType.GlassCannon     => new Relic(type, RelicCategory.RiskChallenge,     "Glass Cannon",     "Enemy face value doubles each round - gain x3 xMult.",         "Everything to gain. Everything to lose."),
         RelicType.DoubleDecay     => new Relic(type, RelicCategory.RiskChallenge,     "Double Decay",     "Enemy attacks target 1 extra card and deal double decay. Gain x2 xMult.",            "Rot faster. Score harder."),
         _ => new Relic(type, RelicCategory.RuleChanger, "Unknown", "???")
     };
@@ -701,3 +708,4 @@ public class RelicSystem : MonoBehaviour
         };
     }
 }
+
