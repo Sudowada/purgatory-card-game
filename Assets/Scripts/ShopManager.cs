@@ -493,7 +493,6 @@ public class ShopManager : MonoBehaviour
         float rareWeight = Mathf.Clamp(Mathf.Lerp(0.10f, 0.15f, progress)
             + rareChanceModifier, 0.05f, 0.70f);
         float commonWeight = Mathf.Min(0.60f, 1f - rareWeight);
-        commonWeight = Mathf.Min(commonWeight, 1f - rareWeight);
         float roll = Random.value;
         RelicRarity target = roll < rareWeight ? RelicRarity.Rare
             : roll < rareWeight + commonWeight ? RelicRarity.Common : RelicRarity.Uncommon;
