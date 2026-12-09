@@ -149,12 +149,12 @@ public class ShopManager : MonoBehaviour
         var gm = GameManager.Instance;
         if (gm != null && !rewardedEncounterIds.Add(gm.CurrentRoundNumber)) return;
         clearedEncounterCount++;
-        if (clearedEncounterCount % 3 != 0 || RelicSystem.Instance == null ||
+        if (RelicSystem.Instance == null ||
             !RelicSystem.Instance.HasRelic(RelicType.CoinFlip)) return;
         bool won = Random.value < 0.5f;
         if (won) SavedFreeRerolls++;
         Debug.Log(won ? "[Relics] Coin Flip: earned one saved free reroll."
-                      : "[Relics] Coin Flip: no free reroll this round.");
+                      : "[Relics] Coin Flip: no free reroll this battle.");
     }
 
     /// <summary>Temporary playtest price: every relic costs one gold in every shop.</summary>
@@ -267,6 +267,8 @@ public class ShopManager : MonoBehaviour
             : 0;
         // Interest: +1 gold per 5 held, applied before adding base
         int interest = playerGold / 5;
+        if (RelicSystem.Instance != null && RelicSystem.Instance.HasRelic(RelicType.InterestSlip))
+            interest += playerGold / 10;
         int awarded = baseGoldPerRound + bonus + interest;
         LastBaseGold = baseGoldPerRound;
         LastScoreGold = bonus;

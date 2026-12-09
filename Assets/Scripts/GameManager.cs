@@ -972,6 +972,7 @@ public class GameManager : MonoBehaviour
         var next = currentDeck[deckIndex++];
         card.cardValue = next.value;
         card.cardSuit = next.suit;
+        RelicSystem.Instance?.OnCardDrawn();
         card.decayLevel = 0;
         card.isDecayed = false;
         CardReturnEffect.SetOnCard(card, returnCardIdentities.Contains(next));
