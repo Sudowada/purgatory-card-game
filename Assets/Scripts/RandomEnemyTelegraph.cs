@@ -140,9 +140,10 @@ public sealed class RandomEnemyTelegraph : MonoBehaviour
     public void ConfirmStagedBlocks()
     {
         int blockedCount = stagedBlocks.Count;
+        int totalAttackCount = targets.Count;
         foreach (var card in stagedBlocks) targets.Remove(card);
         stagedBlocks.Clear();
-        RelicSystem.Instance?.OnConfirmedAttackBlocks(blockedCount);
+        RelicSystem.Instance?.OnConfirmedAttackBlocks(blockedCount, totalAttackCount, hand != null ? hand.cards : null);
     }
 
     /// <summary>Resolve announced targets before card slots are reused. No implicit adjacency spread.</summary>

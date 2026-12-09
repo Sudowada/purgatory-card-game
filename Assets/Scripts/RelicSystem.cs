@@ -20,6 +20,8 @@ public enum RelicType
     OddEtchings, EvenEtchings, RoyalCourt, SmallChange, AceInTheHole,
     PokerChip, // appended for save-compatible serialized enum IDs
     PieceOfChalk, BramsForceps, TinCup, BrokenGlass, BrokenMask, BurntMatch, BentRuler, Ledger, FinalImpression,
+    // New common relics: append only to preserve serialized enum IDs.
+    SootRag, DiscardMult, PlasticSpoon, MetalSpoon, GoldenSpoon, CrackedButton, ThreadbareGloves, RationTicket,
 }
 public enum RelicRarity { Common, Uncommon, Rare }
 
@@ -54,22 +56,46 @@ public class RelicSystem : MonoBehaviour
     public float persistentMult = 1.0f;
     private float _ledgerBonusMult;
     private bool _tinCupPaidThisHand;
+    private int _discardCountThisBattle;
+    private readonly HashSet<int> _ranksPlayedThisBattle = new HashSet<int>();
+    private readonly Dictionary<(int value, string suit), int> _threadbarePointBonus =
+        new Dictionary<(int value, string suit), int>();
     public float LedgerBonusMult => _ledgerBonusMult;
 
     public void ResetForNewRun()
     {
         _ledgerBonusMult = 0f;
         _tinCupPaidThisHand = false;
+        _discardCountThisBattle = 0;
+        _ranksPlayedThisBattle.Clear();
+        _threadbarePointBonus.Clear();
     }
 
     public void OnNewHand() => _tinCupPaidThisHand = false;
 
-    public void OnConfirmedAttackBlocks(int blockedCount)
+    public void OnConfirmedAttackBlocks(int blockedCount, int totalAttackCount, List<Card> handCards)
     {
-        if (!HasRelic(RelicType.TinCup) || blockedCount <= 0 || _tinCupPaidThisHand) return;
-        ShopManager.Instance?.AddGold(1);
-        _tinCupPaidThisHand = true;
-        Debug.Log("[Relics] Tin Cup: gained 1 gold for blocking an attack.");
+        if (blockedCount <= 0) return;
+        if (HasRelic(RelicType.TinCup) && !_tinCupPaidThisHand)
+        {
+            ShopManager.Instance?.AddGold(1);
+            _tinCupPaidThisHand = true;
+            Debug.Log("[Relics] Tin Cup: +1 gold for blocking an attack.");
+        }
+        if (HasRelic(RelicType.ThreadbareGloves) && totalAttackCount > 0 && blockedCount == totalAttackCount && handCards != null)
+        {
+            foreach (Card card in handCards)
+            {
+                if (card == null) continue;
+                var key = (card.cardValue, card.cardSuit);
+                _threadbarePointBonus[key] = (_threadbarePointBonus.TryGetValue(key, out int old) ? old : 0) + 6;
+            }
+        }
+    }
+
+    public void OnDiscardUsed()
+    {
+        if (HasRelic(RelicType.DiscardMult)) _discardCountThisBattle++;
     }
     public float LoadedDiceMult { get; private set; }
     // Commit-only result: 2 on heads, 0 on tails, 1 without a Poker Chip roll.
@@ -109,7 +135,15 @@ public class RelicSystem : MonoBehaviour
             case RelicType.CoinFlip:
             case RelicType.BrokenGlass: return RelicRarity.Uncommon;
             case RelicType.TinCup:
-            case RelicType.BurntMatch: return RelicRarity.Common;
+            case RelicType.BurntMatch:
+            case RelicType.SootRag:
+            case RelicType.DiscardMult:
+            case RelicType.PlasticSpoon:
+            case RelicType.MetalSpoon:
+            case RelicType.ThreadbareGloves:
+            case RelicType.RationTicket: return RelicRarity.Common;
+            case RelicType.GoldenSpoon:
+            case RelicType.CrackedButton: return RelicRarity.Uncommon;
             case RelicType.BramsForceps: return RelicRarity.Uncommon;
             // Suit-scoring relics are versatile but still reward deckbuilding.
             case RelicType.SpadeSeal:
@@ -263,6 +297,9 @@ public class RelicSystem : MonoBehaviour
     }
     public void OnRoundStart(int roundNumber)
     {
+        _discardCountThisBattle = 0;
+        _ranksPlayedThisBattle.Clear();
+        _threadbarePointBonus.Clear();
         if (HasRelic(RelicType.PerfectGamble))
             gamblerDiscardAvailable = true;
         if (HasRelic(RelicType.GoldenCard))
@@ -370,6 +407,10 @@ public class RelicSystem : MonoBehaviour
 
     public int ApplyRelicModifiers(ComboResult result, bool consumeOneShotEffects = true, List<Card> heldCards = null)
     {
+        if (consumeOneShotEffects && HasRelic(RelicType.CrackedButton) && result.scoringCards != null)
+            foreach (Card card in result.scoringCards.Where(c => c != null))
+                _ranksPlayedThisBattle.Add(card.cardValue);
+
         // Tactical Delay's preview is deterministic. Only a *committed* offer
         // advances the phase. Apply half Points before +Mult, xMult and tier xMult,
         // never by halving the final score or changing individual card identities.
@@ -408,6 +449,23 @@ public class RelicSystem : MonoBehaviour
         }
         var   cards   = result.scoringCards;
         float addMult = result.additiveMult;
+
+        if (cards != null)
+        {
+            if (HasRelic(RelicType.SootRag))
+                result.points += cards.Sum(c => c != null ? c.decayLevel * 3 : 0);
+            if (HasRelic(RelicType.PlasticSpoon)) result.points += 1;
+            if (cards.Count == 2 && HasRelic(RelicType.MetalSpoon)) result.points += 3;
+            if (cards.Count == 1 && HasRelic(RelicType.GoldenSpoon)) result.points += 4;
+            result.points += cards.Sum(c => c != null && _threadbarePointBonus.TryGetValue((c.cardValue, c.cardSuit), out int bonus) ? bonus : 0);
+            int distinctRanks = _ranksPlayedThisBattle
+                .Union(cards.Where(c => c != null).Select(c => c.cardValue)).Distinct().Count();
+            if (HasRelic(RelicType.CrackedButton)) addMult += distinctRanks * 2f;
+        }
+        if (HasRelic(RelicType.DiscardMult)) addMult += _discardCountThisBattle * 6f;
+        if (consumeOneShotEffects && HasRelic(RelicType.RationTicket) &&
+            result.difference >= 1 && result.difference <= 2)
+            ShopManager.Instance?.AddGold(1);
 
         if (cards != null && cards.Count > 0 && HasRelic(RelicType.BramsForceps))
             result.points += Mathf.Max(0, cards[0].PointValue); // first staged card scores twice
@@ -565,7 +623,7 @@ public class RelicSystem : MonoBehaviour
     public static Relic MakeRelicStatic(RelicType type) => type switch
     {
         RelicType.LoadedDice => new Relic(type, RelicCategory.ScalingMultiplier,
-            "Loaded Dice", "Gain +3 Mult per successful shop reroll while owned, including free rerolls.",
+            "Loaded Dice", " +3 Mult per successful shop reroll while owned, including free rerolls.",
             "Every second chance carries a weight."),
         RelicType.RerollToken => new Relic(type, RelicCategory.RuleChanger,
             "Reroll Token", "One free reroll per shop visit. Unused visit rerolls expire when you leave.",
@@ -578,7 +636,7 @@ public class RelicSystem : MonoBehaviour
             "Flip on every offer: HEADS doubles the whole score (even penalties); TAILS sets it to 0. 50% base, +2% per Luck (max 95%).",
             "Gamblers always quit before hitting it big"),
         RelicType.PieceOfChalk => new Relic(type, RelicCategory.ComboEngine,
-            "Piece of Chalk", "Gain +5 Mult when your played cards include three consecutive ranks.",
+            "Piece of Chalk", " +5 Mult when your played cards include three consecutive ranks.",
             "Bram marked the wall, then kept counting."),
         RelicType.BramsForceps => new Relic(type, RelicCategory.ComboEngine,
             "Bram's Forceps", "The first card in each played hand scores twice.",
@@ -587,10 +645,10 @@ public class RelicSystem : MonoBehaviour
             "Tin Cup", "Gain 1 gold the first time you block an enemy attack each hand.",
             "It catches more than water."),
         RelicType.BrokenGlass => new Relic(type, RelicCategory.ComboEngine,
-            "Broken Glass", "Gain +4 Mult for each card in the largest matching-rank group held in your hand. Tied largest groups all count.",
+            "Broken Glass", "+4 Mult per card in the largest matching-rank group held. Tied groups all count.",
             "Every shard remembers the same face."),
         RelicType.BrokenMask => new Relic(type, RelicCategory.ComboEngine,
-            "Broken Mask", "Gain +5 Mult if every played card has a different suit.",
+            "Broken Mask", "+5 Mult if every played card has a different suit.",
             "No two faces fit the same lie."),
         RelicType.BurntMatch => new Relic(type, RelicCategory.ComboEngine,
             "Burnt Match", "Gain +30 Points when all played cards share the same suit.",
@@ -602,7 +660,7 @@ public class RelicSystem : MonoBehaviour
             "Final Impression", "Each fully rotted card played gains +20 face value.",
             "Bram's final impression never fades."),
         RelicType.Ledger => new Relic(type, RelicCategory.ScalingMultiplier,
-            "Ledger", "Permanently gain +2 Mult each time you play a fully rotted card. Stacks for this run.",
+            "Ledger", "Permanently +2 Mult per fully rotted card played. Stacks this run.",
             "Bram recorded every loss."),
         RelicType.SpadeSeal => new Relic(type, RelicCategory.ComboEngine,
             "Spade Seal", "Each Spade card gains +15 Points while this relic is owned.",
@@ -617,19 +675,19 @@ public class RelicSystem : MonoBehaviour
             "Club Seal", "Each Club card gains +15 Points while this relic is owned.",
             "The mark of a survivor."),
         RelicType.SmallMult => new Relic(type, RelicCategory.ComboEngine,
-            "Cracked Abacus", "Always gain +3 Mult.",
+            "Cracked Abacus", "Always +3 Mult.",
             "A little more than before."),
         RelicType.MediumMult => new Relic(type, RelicCategory.ComboEngine,
-            "Brass Ledger", "Always gain +6 Mult.",
+            "Brass Ledger", "Always +6 Mult.",
             "The figures never lie."),
         RelicType.LargeMult => new Relic(type, RelicCategory.ComboEngine,
-            "Gilded Ledger", "Always gain +9 Mult.",
+            "Gilded Ledger", "Always +9 Mult.",
             "Every debt comes due."),
         RelicType.MarkedNumbers => new Relic(type, RelicCategory.ComboEngine,
-            "Marked Numbers", "Each Ace, 4, 7, or 9 played adds +3 Mult.",
+            "Marked Numbers", "+3 Mult per Ace, 4, 7, or 9 played.",
             "Some numbers refuse to stay buried."),
         RelicType.FourthBell => new Relic(type, RelicCategory.ComboEngine,
-            "Fourth Bell", "Each 4 played adds +4 Mult. Stacks with Marked Numbers.",
+            "Fourth Bell", "+4 Mult per 4 played. Stacks with Marked Numbers.",
             "Four knocks. Then silence."),
         RelicType.OddEtchings => new Relic(type, RelicCategory.ComboEngine,
             "Odd Etchings", "Each odd-valued card gains +4 Points.",
@@ -665,7 +723,7 @@ public class RelicSystem : MonoBehaviour
         RelicType.EvenMaster      => new Relic(type, RelicCategory.ComboEngine,       "Even Master",      "Each even-valued card played adds +2 Mult.",                   "Balance is strength."),
         RelicType.ComboBank       => new Relic(type, RelicCategory.ComboEngine,       "Combo Bank",       "Each unused combo type grows your xMult by 0.1 per round.",          "Patience compounds interest."),
         RelicType.LoneWolf        => new Relic(type, RelicCategory.ScalingMultiplier, "Lone Wolf",        "Each single-card play adds +0.2 to persistent xMult. No cap.", "Alone, unbowed."),
-        RelicType.TurnInvestor    => new Relic(type, RelicCategory.ScalingMultiplier, "Turn Investor",    "Gain +2 Mult for every 5 gold held. No cap; updates when gold changes.",                     "Every breath is compounding interest."),
+        RelicType.TurnInvestor    => new Relic(type, RelicCategory.ScalingMultiplier, "Turn Investor",    "+2 Mult per 5 gold held. No cap; updates when gold changes.",                     "Every breath is compounding interest."),
         RelicType.GrindCore       => new Relic(type, RelicCategory.ScalingMultiplier, "Grind Core",       "Win streaks add +0.1 to persistent xMult per consecutive win.",            "Momentum is everything."),
         RelicType.PerfectHand     => new Relic(type, RelicCategory.ScalingMultiplier, "Perfect Hand",     "No decayed cards played this hand = +10 flat score.",                 "Purity has its rewards."),
         RelicType.HighValueInvest => new Relic(type, RelicCategory.ScalingMultiplier, "High Value Fund",  "Each card ranked 10+ played adds +0.05 to persistent xMult.",       "Invest in excellence."),
@@ -675,7 +733,15 @@ public class RelicSystem : MonoBehaviour
         RelicType.DrawReactor     => new Relic(type, RelicCategory.CardManipulation,  "Draw Reactor",     "Playing a Pair or better draws 1 extra card.",                        "Momentum feeds momentum."),
         RelicType.ValueLock       => new Relic(type, RelicCategory.CardManipulation,  "Value Lock",       "Your highest-value card cannot decay.",                                "The crown is protected."),
         RelicType.GlassCannon     => new Relic(type, RelicCategory.RiskChallenge,     "Glass Cannon",     "Enemy face value doubles each round — gain x3 xMult.",         "Everything to gain. Everything to lose."),
-        RelicType.DoubleDecay     => new Relic(type, RelicCategory.RiskChallenge,     "Double Decay",     "Enemy attacks target 1 extra card and deal double decay. Gain x2 xMult.",            "Rot faster. Score harder."),
+        RelicType.DoubleDecay     => new Relic(type, RelicCategory.RiskChallenge,     "Double Decay",     "Enemy attacks target 1 extra card and deal double decay. +2x xMult.",            "Rot faster. Score harder."),
+        RelicType.SootRag          => new Relic(type, RelicCategory.DecayManipulation, "Soot Rag",          "+3 Points per decay stack on played cards.", "The ash clings to everything."),
+        RelicType.DiscardMult      => new Relic(type, RelicCategory.ScalingMultiplier, "Discard Counter",   "+6 Mult per discard used this battle.", "Every lost card leaves a mark."),
+        RelicType.PlasticSpoon     => new Relic(type, RelicCategory.ComboEngine,       "Plastic Spoon",     "+1 Point per hand played.", "Cheap, but still useful."),
+        RelicType.MetalSpoon       => new Relic(type, RelicCategory.ComboEngine,       "Metal Spoon",       "+3 Points per hand played with exactly 2 cards.", "It survived the kitchen."),
+        RelicType.GoldenSpoon      => new Relic(type, RelicCategory.ComboEngine,       "Golden Spoon",      "+4 Points per hand played with exactly 1 card.", "A little luxury in a small cell."),
+        RelicType.CrackedButton    => new Relic(type, RelicCategory.ScalingMultiplier, "+2 Mult per distinct rank played this battle.", "It came loose one by one."),
+        RelicType.ThreadbareGloves => new Relic(type, RelicCategory.DecayManipulation, "+6 Points to cards in hand after a perfect block.", "The last layer still holds."),
+        RelicType.RationTicket     => new Relic(type, RelicCategory.RuleChanger,       "Ration Ticket",     "+1 gold when you win by 1-2.", "A narrow victory still earns a meal."),
         _ => new Relic(type, RelicCategory.RuleChanger, "Unknown", "???")
     };
     public string GetSynergyHint(RelicType type)

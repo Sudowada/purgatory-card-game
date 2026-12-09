@@ -326,6 +326,7 @@ public class GameManager : MonoBehaviour
             foreach (Card chosen in batch)
                 TryAssignNextCard(chosen); // Refreshes the Card3DView and pips.
             discardsUsedThisHand++;
+            RelicSystem.Instance?.OnDiscardUsed();
             deckVisual?.OnCardDiscarded();
             ShowMessage("Discarded 3 cards. Drew 3 replacements.");
         }
