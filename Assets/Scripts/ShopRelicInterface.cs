@@ -390,7 +390,7 @@ public class ShopRelicInterface : MonoBehaviour
                 hoverTitleStyle = new GUIStyle(GUI.skin.label)
                     { wordWrap = true, fontStyle = FontStyle.Bold };
                 hoverEffectStyle = new GUIStyle(GUI.skin.label)
-                    { wordWrap = true };
+                    { wordWrap = true, richText = true };
             }
             float scale = HoverScale;
             hoverTitleStyle.fontSize = Mathf.RoundToInt(hoverTitleFontSize * scale);
@@ -400,7 +400,7 @@ public class ShopRelicInterface : MonoBehaviour
             float padding = 20f * scale;
             Rect panel = HoverRect();
             float textWidth = panel.width - padding * 2f;
-            string description = detail.description;
+            string description = system.GetRelicDescription(detail);
             if (detail.type == RelicType.PokerChip && shop != null)
                 description += $"\nCURRENT HEADS CHANCE: {shop.PokerChipWinChance:P0}  (LUCK {shop.luck})";
             float titleHeight = hoverTitleStyle.CalcHeight(new GUIContent(detail.displayName), textWidth);

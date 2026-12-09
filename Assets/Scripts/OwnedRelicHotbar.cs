@@ -164,7 +164,7 @@ public class OwnedRelicHotbar : MonoBehaviour
             title = new GUIStyle(GUI.skin.label)
                 { fontSize = 23, wordWrap = true, fontStyle = FontStyle.Bold };
             title.normal.textColor = ShopUITheme.Brass;
-            body = new GUIStyle(GUI.skin.label) { fontSize = 17, wordWrap = true };
+            body = new GUIStyle(GUI.skin.label) { fontSize = 17, wordWrap = true, richText = true };
             body.normal.textColor = ShopUITheme.Ivory;
             button = new GUIStyle(GUI.skin.label)
                 { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
@@ -205,7 +205,7 @@ public class OwnedRelicHotbar : MonoBehaviour
             Rect tooltip = new Rect(bar.x, bar.y - 130, bar.width, 118);
             ShopUITheme.Frame(tooltip);
             GUI.Label(new Rect(tooltip.x + 12, tooltip.y + 8, tooltip.width - 24, 30), hover.displayName, title);
-            GUI.Label(new Rect(tooltip.x + 12, tooltip.y + 43, tooltip.width - 24, 65), hover.description, body);
+            GUI.Label(new Rect(tooltip.x + 12, tooltip.y + 43, tooltip.width - 24, 65), RelicSystem.Instance.GetRelicDescription(hover), body);
         }
         if (selected.HasValue) DrawInspection();
         GUI.matrix = oldMatrix;
@@ -223,7 +223,7 @@ public class OwnedRelicHotbar : MonoBehaviour
         GUI.Label(new Rect(panel.x + 24, panel.y + 18, 540, 42), preview.relic.displayName, title);
         if (GUI.Button(new Rect(panel.x + 590, panel.y + 16, 40, 35), "X", button)) selected = null;
         GUI.DrawTexture(new Rect(panel.x + 24, panel.y + 80, 290, 290), preview.texture, ScaleMode.ScaleToFit, false);
-        GUI.Label(new Rect(panel.x + 335, panel.y + 95, 290, 250), preview.relic.description, body);
+        GUI.Label(new Rect(panel.x + 335, panel.y + 95, 290, 250), RelicSystem.Instance.GetRelicDescription(preview.relic), body);
         GUI.Label(new Rect(panel.x + 24, panel.y + 385, 590, 30), "Selling removes this relic's effects and frees its slot.", body);
         bool enabled = GUI.enabled;
         GUI.enabled = window.CanInteract;

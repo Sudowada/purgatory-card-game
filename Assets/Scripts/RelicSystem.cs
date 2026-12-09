@@ -103,8 +103,43 @@ public class RelicSystem : MonoBehaviour
     private void RefreshCardCyclerDescription()
     {
         var relic = activeRelics.Find(r => r.type == RelicType.CardCycler);
-        if (relic != null)
-            relic.description = $"+1 Mult per 4 cards drawn. Current: +{_cardsDrawnWithCycler / 4} Mult.";
+        if (relic != null) relic.description = MakeRelicStatic(RelicType.CardCycler).description;
+    }
+
+    /// <summary>Builds an owned relic description with its live Mult/xMult in red.</summary>
+    public string GetRelicDescription(Relic relic)
+    {
+        if (relic == null) return "";
+        string description = HasRelic(relic.type)
+            ? MakeRelicStatic(relic.type).description
+            : relic.description;
+        string current = GetCurrentMultiplier(relic.type);
+        return string.IsNullOrEmpty(current)
+            ? description
+            : $"{description} <color=#FF3333>{current}</color>";
+    }
+
+    private string GetCurrentMultiplier(RelicType type)
+    {
+        float earned = earnedMult.TryGetValue(type, out float value) ? value : 0f;
+        return type switch
+        {
+            RelicType.CardCycler => $"Current: +{_cardsDrawnWithCycler / 4} Mult",
+            RelicType.LoadedDice => $"Current: +{LoadedDiceMult:0.##} Mult",
+            RelicType.Ledger => $"Current: +{_ledgerBonusMult:0.##} Mult",
+            RelicType.SmallMult => $"Current: +{_crackedAbacusCurrentMult} Mult",
+            RelicType.DiscardMult => $"Current: +{_discardCountThisBattle * 6} Mult",
+            RelicType.CrackedButton => $"Current: +{_ranksPlayedThisBattle.Count * 2} Mult",
+            RelicType.BarbedThimble => $"Current: +{_barbedThimbleMultThisBattle:0.##} Mult",
+            RelicType.TurnInvestor => $"Current: +{(ShopManager.Instance != null ? ShopManager.Instance.playerGold / 5 * 2 : 0)} Mult",
+            RelicType.BentRuler => $"Current: x{1f + earned:0.00} xMult",
+            RelicType.LoneWolf => $"Current: +{earned:0.##} xMult",
+            RelicType.GrindCore => $"Current: +{earned:0.##} xMult",
+            RelicType.HighValueInvest => $"Current: +{earned:0.##} xMult",
+            RelicType.TimeEngine => $"Current: +{earned:0.##} xMult",
+            RelicType.ComboBank => $"Current: +{_comboBankBonus:0.##} xMult",
+            _ => ""
+        };
     }
 
     public void OnConfirmedAttackBlocks(int blockedCount, int totalAttackCount, List<Card> handCards)
@@ -775,7 +810,7 @@ public class RelicSystem : MonoBehaviour
         RelicType.DuelistsCode    => new Relic(type, RelicCategory.RuleChanger,       "Duelist's Code",   "Can offer only 1 card per hand. Gain x3 xMult on that card.",                        "One blow, decisive."),
         RelicType.PerfectGamble   => new Relic(type, RelicCategory.RuleChanger,       "Perfect Gamble",   "Once per round, discard your entire hand and redraw.",                "Burn it all. Start clean."),
         RelicType.ComboMachine    => new Relic(type, RelicCategory.RuleChanger,       "Combo Machine",    "Pairs score as Three of a Kind.",                                     "Two becomes three in purgatory."),
-        RelicType.CardCycler      => new Relic(type, RelicCategory.RuleChanger,       "Card Cycler",      "+1 Mult per 4 cards drawn. Current: +0 Mult.",                           "Motion is survival."),
+        RelicType.CardCycler      => new Relic(type, RelicCategory.RuleChanger,       "Card Cycler",      "+1 Mult per 4 cards drawn.",                           "Motion is survival."),
         RelicType.TacticalDelay   => new Relic(type, RelicCategory.RuleChanger,       "Tactical Delay",   "Alternates each played hand: half Points, then +2 Mult on the next hand. Repeats.",                                "Patience sharpens the blade."),
         RelicType.RotAlchemist    => new Relic(type, RelicCategory.DecayManipulation, "Rot Alchemist",    "Each decay stack on played cards adds +0.15 Mult.",           "Ruin is a resource."),
         RelicType.CorrosionEngine => new Relic(type, RelicCategory.DecayManipulation, "Corrosion Engine", "Decay stacks increase face value instead of decreasing it.",           "Corruption breeds power."),
