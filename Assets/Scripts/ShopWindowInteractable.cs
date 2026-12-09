@@ -231,6 +231,13 @@ public class ShopWindowInteractable : MonoBehaviour
         if (playerController != null) playerController.enabled = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible   = true;
+
+        // A shop can open from the card-table state-change callback. Let that
+        // camera transition finish before the shop captures/restores its pose.
+        GameStateManager stateManager = GameStateManager.Instance;
+        while (stateManager != null && stateManager.IsCameraTransitioning)
+            yield return null;
+
         _originalCamPos = playerCamera.transform.position;
         _originalCamRot = playerCamera.transform.rotation;
         shopCameraPosition = zoomTarget.position;
