@@ -24,7 +24,7 @@ public enum RelicType
     SootRag, DiscardMult, PlasticSpoon, MetalSpoon, GoldenSpoon, CrackedButton, ThreadbareGloves, RationTicket,
     BarbedThimble, TailorsNeedle,
     CouponStub, LuckyPenny, LooseThread, Scorecard, PennyJar, InterestSlip,
-    BrokenVase, PunchedTicket, TinySeesaw, DoubleBladedKnife, BrokenGlasses,
+    BrokenVase, PunchedTicket, TinySeesaw, BarbedWire, BrokenGlasses,
 }
 public enum RelicRarity { Common, Uncommon, Rare }
 
@@ -219,7 +219,7 @@ public class RelicSystem : MonoBehaviour
             case RelicType.FinalImpression:
             case RelicType.BrokenVase:
             case RelicType.TinySeesaw:
-            case RelicType.DoubleBladedKnife:
+            case RelicType.BarbedWire:
                 return RelicRarity.Rare;
             // Loaded Dice and Turn Investor give +Mult, not xMult.
             case RelicType.LoadedDice:
@@ -670,7 +670,7 @@ public class RelicSystem : MonoBehaviour
         // ── DoubleDecay: ×2 multiplicative ───────────────────────────────────
         if (HasRelic(RelicType.DoubleDecay))
             mulMult *= 2f;
-        if (HasRelic(RelicType.DoubleBladedKnife))
+        if (HasRelic(RelicType.BarbedWire))
             mulMult *= 3f;
         // ── RotAlchemist: each decay stack adds +1 additive Mult ─────────────
         if (HasRelic(RelicType.RotAlchemist) && cards != null)
@@ -750,7 +750,7 @@ public class RelicSystem : MonoBehaviour
     public int ModifyEnemyValue(int baseVal)
     {
         int modified = baseVal;
-        if (HasRelic(RelicType.DoubleBladedKnife)) modified += 20;
+        if (HasRelic(RelicType.BarbedWire)) modified += 20;
         if (HasRelic(RelicType.GlassCannon)) modified *= 2;
         return modified;
     }
@@ -889,7 +889,7 @@ public class RelicSystem : MonoBehaviour
         RelicType.BrokenVase    => new Relic(type, RelicCategory.ScalingMultiplier, "Broken Vase", "Each loss: +0.1 xMult. Stacks this run.", "A crack for every defeat."),
         RelicType.PunchedTicket => new Relic(type, RelicCategory.RuleChanger, "Punched Ticket", "Each loss: +2 gold.", "A poor hand still buys supper."),
         RelicType.TinySeesaw => new Relic(type, RelicCategory.ScalingMultiplier, "Tiny Seesaw", "Losses score at the multiplier tier matching the shortfall.", "The lower side rises."),
-        RelicType.DoubleBladedKnife => new Relic(type, RelicCategory.RiskChallenge, "Double Bladed Knife", "Enemy face value +20; x3 xMult.", "Both edges cut."),
+        RelicType.BarbedWire => new Relic(type, RelicCategory.RiskChallenge, "Barbed Wire", "Enemy face value +20; x3 xMult.", "Every strand bites."),
         RelicType.BrokenGlasses => new Relic(type, RelicCategory.ComboEngine, "Broken Glasses", "Your cards: −1 face value, +10 Points.", "The world looks closer."),
         _ => new Relic(type, RelicCategory.RuleChanger, "Unknown", "???")
     };
@@ -947,7 +947,7 @@ public class RelicSystem : MonoBehaviour
                                          ? "Synergy: Loss scores, pays gold, stacks xMult" :
                                          has(RelicType.BrokenVase)      ? "Synergy: Losses score and stack xMult" :
                                          has(RelicType.PunchedTicket)   ? "Synergy: Losses score and pay gold" : "",
-            RelicType.DoubleBladedKnife => has(RelicType.GlassCannon)   ? "Synergy: Enemy +20 then doubles; x9 xMult" : "",
+            RelicType.BarbedWire => has(RelicType.GlassCannon)   ? "Synergy: Enemy +20 then doubles; x9 xMult" : "",
             RelicType.CouponStub      => has(RelicType.LoadedDice)     ? "Synergy: Cheaper rerolls still stack Mult" :
                                          has(RelicType.RerollToken)    ? "Synergy: Free rerolls plus a paid discount" : "",
             RelicType.LuckyPenny      => has(RelicType.LoadedDice)     ? "Synergy: Rerolls stack Mult and Rare odds" :
