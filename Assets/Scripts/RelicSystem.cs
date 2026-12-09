@@ -22,6 +22,7 @@ public enum RelicType
     PieceOfChalk, BramsForceps, TinCup, BrokenGlass, BrokenMask, BurntMatch, BentRuler, Ledger, FinalImpression,
     // New common relics: append only to preserve serialized enum IDs.
     SootRag, DiscardMult, PlasticSpoon, MetalSpoon, GoldenSpoon, CrackedButton, ThreadbareGloves, RationTicket,
+    BarbedThimble, TailorsNeedle,
 }
 public enum RelicRarity { Common, Uncommon, Rare }
 
@@ -57,6 +58,7 @@ public class RelicSystem : MonoBehaviour
     private float _ledgerBonusMult;
     private bool _tinCupPaidThisHand;
     private int _discardCountThisBattle;
+    private float _barbedThimbleMultThisBattle;
     private readonly HashSet<int> _ranksPlayedThisBattle = new HashSet<int>();
     private readonly Dictionary<(int value, string suit), int> _threadbarePointBonus =
         new Dictionary<(int value, string suit), int>();
@@ -67,6 +69,7 @@ public class RelicSystem : MonoBehaviour
         _ledgerBonusMult = 0f;
         _tinCupPaidThisHand = false;
         _discardCountThisBattle = 0;
+        _barbedThimbleMultThisBattle = 0f;
         _ranksPlayedThisBattle.Clear();
         _threadbarePointBonus.Clear();
     }
@@ -90,6 +93,12 @@ public class RelicSystem : MonoBehaviour
                 var key = (card.cardValue, card.cardSuit);
                 _threadbarePointBonus[key] = (_threadbarePointBonus.TryGetValue(key, out int old) ? old : 0) + 6;
             }
+        }
+        if (HasRelic(RelicType.BarbedThimble))
+        {
+            _barbedThimbleMultThisBattle += blockedCount;
+            if (totalAttackCount > 0 && blockedCount == totalAttackCount)
+                _barbedThimbleMultThisBattle += 6f;
         }
     }
 
@@ -141,9 +150,11 @@ public class RelicSystem : MonoBehaviour
             case RelicType.PlasticSpoon:
             case RelicType.MetalSpoon:
             case RelicType.ThreadbareGloves:
-            case RelicType.RationTicket: return RelicRarity.Common;
+            case RelicType.RationTicket:
+            case RelicType.TailorsNeedle: return RelicRarity.Common;
             case RelicType.GoldenSpoon:
-            case RelicType.CrackedButton: return RelicRarity.Uncommon;
+            case RelicType.CrackedButton:
+            case RelicType.BarbedThimble: return RelicRarity.Uncommon;
             case RelicType.BramsForceps: return RelicRarity.Uncommon;
             // Suit-scoring relics are versatile but still reward deckbuilding.
             case RelicType.SpadeSeal:
@@ -258,6 +269,8 @@ public class RelicSystem : MonoBehaviour
         ShopManager.Instance?.OnEconomyRelicAcquired(type);
         if (type == RelicType.PerfectGamble)
             gamblerDiscardAvailable = true;
+        if (type == RelicType.BentRuler)
+            GainMult(RelicType.BentRuler, 0.1f); // starts at x1.1 xMult
         if (type == RelicType.TacticalDelay)
             _tacticalBonusNextHand = false; // first played hand is the half-Points hand
     }
@@ -298,6 +311,7 @@ public class RelicSystem : MonoBehaviour
     public void OnRoundStart(int roundNumber)
     {
         _discardCountThisBattle = 0;
+        _barbedThimbleMultThisBattle = 0f;
         _ranksPlayedThisBattle.Clear();
         _threadbarePointBonus.Clear();
         if (HasRelic(RelicType.PerfectGamble))
@@ -447,6 +461,9 @@ public class RelicSystem : MonoBehaviour
             result.finalScore = score;
             return score;
         }
+        bool bentRulerStackThisHand = HasRelic(RelicType.BentRuler) && result.difference >= 1 && result.difference <= 3;
+        if (bentRulerStackThisHand && consumeOneShotEffects)
+            GainMult(RelicType.BentRuler, 0.1f);
         var   cards   = result.scoringCards;
         float addMult = result.additiveMult;
 
@@ -516,16 +533,17 @@ public class RelicSystem : MonoBehaviour
                 addMult += cards.Count(c => c.cardValue == 4) * 4f;
 
         }
+        if (HasRelic(RelicType.BarbedThimble)) addMult += _barbedThimbleMultThisBattle;
         // Turn Investor: dynamic +Mult from gold HELD, not spent or earned
         // lifetime gold. Uncapped, recalculated for both preview and scoring.
         if (HasRelic(RelicType.TurnInvestor) && ShopManager.Instance != null)
             addMult += (ShopManager.Instance.playerGold / 5) * 2f;
         // Starts with base 1 + combo bonus.
         float mulMult = 1f;                    // relic multiplicative stack
-        if (HasRelic(RelicType.BentRuler) && result.difference >= 1 && result.difference <= 3)
-            mulMult *= 1.5f;
+        // Bent Ruler starts at x1.1; a qualifying committed offer adds a stack.
+        // Previews include the stack that the committed hand will earn.
+        mulMult *= persistentMult + (bentRulerStackThisHand && !consumeOneShotEffects ? 0.1f : 0f);
         // ── Persistent xMult: harder-to-find, run-scaling relics ─────────────
-        mulMult *= persistentMult;
         // ── ComboBank ─────────────────────────────────────────────────────────
         if (HasRelic(RelicType.ComboBank) && _comboBankBonus > 0)
             mulMult *= (1f + _comboBankBonus);
@@ -654,7 +672,7 @@ public class RelicSystem : MonoBehaviour
             "Burnt Match", "Gain +30 Points when all played cards share the same suit.",
             "One flare in the dark."),
         RelicType.BentRuler => new Relic(type, RelicCategory.ComboEngine,
-            "Bent Ruler", "Gain x1.5 Mult when your played cards beat the enemy by 1–3.",
+            "Bent Ruler", "Starts at x1.1 xMult. Win by 1–3: +0.1 xMult. Stacks this run.",
             "The measure was never straight."),
         RelicType.FinalImpression => new Relic(type, RelicCategory.DecayManipulation,
             "Final Impression", "Each fully rotted card played gains +20 face value.",
@@ -744,6 +762,8 @@ public class RelicSystem : MonoBehaviour
         RelicType.RationTicket     => new Relic(type, RelicCategory.RuleChanger,       "Ration Ticket",     "+1 gold when you win by 1-2.", "A narrow victory still earns a meal."),
         RelicType.InstantRot       => new Relic(type, RelicCategory.DecayManipulation, "Instant Rot",       "Decay stacks affect face value only after exceeding 50% of the card's face value."),
         RelicType.PlagueAll        => new Relic(type, RelicCategory.DecayManipulation, "Plague All",        "Decay attacks target all cards."),
+        RelicType.BarbedThimble    => new Relic(type, RelicCategory.ScalingMultiplier, "Barbed Thimble",  "+1 Mult per attack blocked this battle. Perfect block: +6 Mult.", "The thorns remember."),
+        RelicType.TailorsNeedle    => new Relic(type, RelicCategory.ComboEngine,       "Tailor's Needle",  "+4 Mult if all played cards share a suit.", "A stitch in time."),
         _ => new Relic(type, RelicCategory.RuleChanger, "Unknown", "???")
     };
     public string GetSynergyHint(RelicType type)
@@ -763,8 +783,19 @@ public class RelicSystem : MonoBehaviour
             RelicType.GoldenCard      => has(RelicType.DuelistsCode)   ? "Synergy: Duelist triple!" : "",
             RelicType.GlassCannon     => has(RelicType.PerfectHand)    ? "Synergy: Keep cards clean!" :
                                          has(RelicType.LoneWolf)       ? "Synergy: Solo wolf slays" : "",
-            RelicType.DoubleDecay     => has(RelicType.RotAlchemist)   ? "Synergy: Rot Alchemist" :
+            RelicType.DoubleDecay     => has(RelicType.BarbedThimble) ? "Synergy: More targets to block" :
+                                         has(RelicType.RotAlchemist)   ? "Synergy: Rot Alchemist" :
                                          has(RelicType.NecromancyRelic)? "Synergy: Necromancy scores rot" : "",
+            RelicType.BarbedThimble   => has(RelicType.DoubleDecay)    ? "Synergy: More targets to block" :
+                                         has(RelicType.ThreadbareGloves)? "Synergy: Block for Points and Mult" :
+                                         has(RelicType.TinCup)         ? "Synergy: Block for gold and Mult" : "",
+            RelicType.BentRuler       => has(RelicType.RationTicket)   ? "Synergy: Narrow wins pay gold" : "",
+            RelicType.RationTicket    => has(RelicType.BentRuler)      ? "Synergy: Narrow wins stack xMult" : "",
+            RelicType.TailorsNeedle   => has(RelicType.BurntMatch)     ? "Synergy: Same-suit Points and Mult" :
+                                         has(RelicType.SpadeSeal)      ? "Synergy: Spade Points and Mult" :
+                                         has(RelicType.HeartSeal)      ? "Synergy: Heart Points and Mult" :
+                                         has(RelicType.DiamondSeal)    ? "Synergy: Diamond Points and Mult" :
+                                         has(RelicType.ClubSeal)       ? "Synergy: Club Points and Mult" : "",
             RelicType.NecromancyRelic => has(RelicType.DoubleDecay)    ? "Synergy: Double Decay" : "",
             RelicType.ComboBank       => has(RelicType.TurnInvestor)   ? "Synergy: Gold-backed +Mult with scaling xMult" : "",
             RelicType.TimeEngine      => has(RelicType.TurnInvestor)   ? "Synergy: +Mult from gold, xMult from time" :
@@ -772,6 +803,7 @@ public class RelicSystem : MonoBehaviour
             RelicType.HighRoller      => has(RelicType.PairAddict)     ? "Note: Royals are low-pt cards" : "",
             RelicType.AnchorCard      => has(RelicType.ValueLock)      ? "Synergy: Double protection!" : "",
             RelicType.ValueLock       => has(RelicType.AnchorCard)     ? "Synergy: Anchor + Lock!" : "",
+            RelicType.BurntMatch      => has(RelicType.TailorsNeedle)  ? "Synergy: Same-suit Points and Mult" : "",
             _ => ""
         };
     }
