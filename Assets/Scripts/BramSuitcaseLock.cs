@@ -120,8 +120,7 @@ public sealed class BramSuitcaseLock : WorldInteractable
         float bottomY = startY + 3f * (keyHeight + gap);
         if (GUI.Button(new Rect(startX, bottomY, keyWidth, keyHeight), "CLEAR", button)) typedCode = string.Empty;
         if (GUI.Button(new Rect(startX + keyWidth + gap, bottomY, keyWidth, keyHeight), "0", button)) AppendDigit(0);
-        if (GUI.Button(new Rect(startX + 2f * (keyWidth + gap), bottomY, keyWidth, keyHeight), "BACKC:\Users\Josh\Purgatory_card_focus\Assets\Balatro-Feel-main (1)\Balatro-Feel-main\Assets\Scripts\RandomEnemyTelegraph.cs
-        ", button) && typedCode.Length > 0)
+        if (GUI.Button(new Rect(startX + 2f * (keyWidth + gap), bottomY, keyWidth, keyHeight), "BACK", button) && typedCode.Length > 0)
             typedCode = typedCode.Substring(0, typedCode.Length - 1);
 
         GUI.Label(new Rect(panel.x + 20f, panel.y + 388f, panel.width - 40f, 28f), statusMessage, label);

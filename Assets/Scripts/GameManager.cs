@@ -82,6 +82,8 @@ public class GameManager : MonoBehaviour
     [SerializeField, Min(0)] private int discardActionsPerHand = 1;
     private readonly List<Card> pendingDiscardCards = new List<Card>(3);
     private int discardsUsedThisHand;
+    private bool perfectGambleConfirmationOpen;
+    public bool PerfectGambleConfirmationOpen => perfectGambleConfirmationOpen;
     public int DiscardSelectionCount => pendingDiscardCards.Count;
     public int DiscardActionsRemaining => Mathf.Max(0, discardActionsPerHand - discardsUsedThisHand);
     public string DiscardSelectionLabel => string.Join("  ",
@@ -153,6 +155,7 @@ public class GameManager : MonoBehaviour
             if (roundEndInProgress) return "cards are being collected into the deck";
             if (isAnimating) return "scoring/dealing is still running";
             if (inShop) return "shop is open";
+            if (perfectGambleConfirmationOpen) return "Perfect Gamble confirmation is open";
             if (_inputBlocked) return "gameplay input is blocked";
             if (handsLeft <= 0) return "no hands remaining";
             return "ready";
@@ -162,11 +165,108 @@ public class GameManager : MonoBehaviour
     [Tooltip("Runtime hook for the no_sacrifice relic. Played cards are discarded for this round.")]
     [SerializeField] private bool noSacrificeActive;
     public void SetNoSacrificeActive(bool active) => noSacrificeActive = active;
-    public bool CanPlayOffering => !runFinished && handInitialized && roundStarted && IsSeated &&
+    private bool CanPlayOfferingIgnoringGambleDialog => !runFinished && handInitialized && roundStarted && IsSeated &&
         !pendingRoundStart && !roundEndInProgress && !isAnimating && !inShop &&
         !_inputBlocked && handsLeft > 0;
+    public bool CanPlayOffering => !perfectGambleConfirmationOpen && CanPlayOfferingIgnoringGambleDialog;
     public bool ShouldRefillOffering => !runFinished && !_thresholdReached && handsLeft > 0;
     public int CardsRemainingInDrawPile => Mathf.Max(0, currentDeck.Count - deckIndex);
+    public bool CanUsePerfectGamble => !perfectGambleConfirmationOpen && CanUsePerfectGambleNow();
+    public bool CanConfirmPerfectGamble => perfectGambleConfirmationOpen && CanUsePerfectGambleNow();
+
+    private bool CanUsePerfectGambleNow()
+    {
+        RelicSystem relics = RelicSystem.Instance;
+        return relics != null && relics.CanUsePerfectGamble && CanPlayOfferingIgnoringGambleDialog &&
+            handHolder != null && handHolder.cards != null && handHolder.cards.Count > 0 &&
+            selectedCards.Count == 0 && pendingDiscardCards.Count == 0 &&
+            (cachedOfferingController == null || cachedOfferingController.OfferedCount == 0) &&
+            CardsRemainingInDrawPile >= handHolder.cards.Count;
+    }
+
+    public void RequestPerfectGamble()
+    {
+        if (!CanUsePerfectGamble)
+        {
+            ShowMessage("Perfect Gamble is unavailable right now.");
+            return;
+        }
+        perfectGambleConfirmationOpen = true;
+        RefreshOfferingHUD();
+    }
+
+    public void CancelPerfectGamble()
+    {
+        if (!perfectGambleConfirmationOpen) return;
+        perfectGambleConfirmationOpen = false;
+        RefreshOfferingHUD();
+    }
+
+    public void ConfirmPerfectGamble()
+    {
+        if (!CanConfirmPerfectGamble)
+        {
+            CancelPerfectGamble();
+            ShowMessage("Perfect Gamble can no longer be used.");
+            return;
+        }
+        RelicSystem relics = RelicSystem.Instance;
+        if (relics == null || !relics.TryConsumePerfectGamble())
+        {
+            CancelPerfectGamble();
+            ShowMessage("Perfect Gamble was already used this round.");
+            return;
+        }
+        perfectGambleConfirmationOpen = false;
+        StartCoroutine(PerfectGambleRoutine());
+    }
+
+    private IEnumerator PerfectGambleRoutine()
+    {
+        isAnimating = true;
+        pendingDiscardCards.Clear();
+        selectedCards.Clear();
+        List<Card> replacedCards = handHolder.cards.Where(c => c != null)
+            .OrderBy(c => c.transform.GetSiblingIndex()).ToList();
+        foreach (Card card in replacedCards)
+        {
+            discardPile.Add((card.cardValue, card.cardSuit));
+            card.Deselect();
+        }
+        foreach (Card slot in replacedCards)
+            TryAssignNextCard(slot); // Also clears decay and rot on replaced cards.
+
+        CardOfferingController offering = cachedOfferingController;
+        if (offering != null && offering.DeckDrawPoint != null)
+        {
+            offering.SetResolutionInputLocked(true);
+            handHolder.SetHandVisible(false);
+            foreach (Card card in replacedCards)
+            {
+                Card3DInteractable physical = card.GetComponentInParent<Card3DInteractable>(true);
+                if (physical == null) continue;
+                offering.PlaceNewDrawAtDeck(physical);
+                physical.ReturnToHandState();
+                physical.gameObject.SetActive(true);
+                handHolder.SetCardVisible(card, true);
+                if (initialDrawStagger > 0f)
+                    yield return new WaitForSeconds(initialDrawStagger * 0.5f);
+            }
+            yield return new WaitForSeconds(offering.RefillSettleDuration);
+            handHolder.SetHandVisible(IsSeated);
+            offering.SetResolutionInputLocked(false);
+        }
+        else if (cardAnimator != null)
+        {
+            yield return StartCoroutine(cardAnimator.DrawCards(replacedCards));
+        }
+        deckVisual?.UpdateCounts(CardsRemainingInDrawPile,
+            discardPile.Count + sacrificedPile.Count);
+        UpdateHUD();
+        RefreshOfferingHUD();
+        isAnimating = false;
+        ShowMessage("Perfect Gamble: replaced the entire hand.");
+    }
     /// <summary>
     /// D marks or unmarks the hovered card. Once three healthy hand cards are
     /// marked, they all go to discard and get three immediate replacements.

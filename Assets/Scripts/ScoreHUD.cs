@@ -2,6 +2,7 @@ using TMPro;
 using DG.Tweening;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Events;
 
 /// <summary>Runtime score display. Added automatically by GameManager.</summary>
 [DisallowMultipleComponent]
@@ -47,6 +48,9 @@ public class ScoreHUD : MonoBehaviour
     private TextMeshProUGUI differenceValue;
     private TextMeshProUGUI nextTierHint;
     private TextMeshProUGUI discardStatus;
+    private Button perfectGambleButton;
+    private TextMeshProUGUI perfectGambleButtonLabel;
+    private RectTransform perfectGambleModal;
     private RectTransform tierTrack;
     private Image tierFill;
     private float tierFillDisplayed;
@@ -109,6 +113,8 @@ public class ScoreHUD : MonoBehaviour
         bool visible = manager != null && !manager.IsShopOpen &&
             (seated || showDuringExploration);
         group.alpha = visible ? 1f : 0f;
+        group.interactable = visible;
+        group.blocksRaycasts = visible;
         if (!visible) { wasVisible = false; return; }
 
         bool newRound = observedRound != manager.CurrentRoundNumber;
@@ -160,6 +166,24 @@ public class ScoreHUD : MonoBehaviour
             ? new Color(0.45f, 0.8f, 0.55f) : new Color(0.85f, 0.66f, 0.32f);
         RefreshScoringIngredients(manager);
         if (discardStatus != null) discardStatus.text = manager.DiscardHudStatus;
+        RefreshPerfectGamble(manager);
+    }
+
+    private void RefreshPerfectGamble(GameManager manager)
+    {
+        RelicSystem relics = RelicSystem.Instance;
+        bool ownsRelic = relics != null && relics.HasRelic(RelicType.PerfectGamble);
+        if (perfectGambleButton != null)
+        {
+            perfectGambleButton.gameObject.SetActive(ownsRelic);
+            perfectGambleButton.interactable = ownsRelic && manager.CanUsePerfectGamble;
+            if (perfectGambleButtonLabel != null)
+                perfectGambleButtonLabel.text = relics != null && relics.CanUsePerfectGamble
+                    ? "PERFECT GAMBLE  ·  READY"
+                    : "PERFECT GAMBLE  ·  USED THIS ROUND";
+        }
+        if (perfectGambleModal != null)
+            perfectGambleModal.gameObject.SetActive(manager.PerfectGambleConfirmationOpen);
     }
 
     private void RefreshScoringIngredients(GameManager manager)
@@ -308,10 +332,10 @@ public class ScoreHUD : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
         group = canvasObject.GetComponent<CanvasGroup>();
-        group.interactable = false;
-        group.blocksRaycasts = false;
+        group.interactable = true;
+        group.blocksRaycasts = true;
 
-        RectTransform panel = CreateRect("Score Panel", canvasObject.transform, position, new Vector2(440f, 444f));
+        RectTransform panel = CreateRect("Score Panel", canvasObject.transform, position, new Vector2(440f, 482f));
         Image background = panel.gameObject.AddComponent<Image>();
         background.color = new Color(0.055f, 0.06f, 0.075f, 0.92f);
         background.raycastTarget = false;
@@ -356,6 +380,112 @@ public class ScoreHUD : MonoBehaviour
         discardStatus = CreateText("Discard Status", discardTile,
             new Vector2(8f, -6f), new Vector2(388f, 23f), 14f,
             new Color(0.90f, 0.73f, 0.43f));
+        perfectGambleButton = CreateButton("Perfect Gamble Button", panel,
+            new Vector2(18f, -439f), new Vector2(404f, 32f),
+            "PERFECT GAMBLE  ·  READY", RequestPerfectGamble);
+        perfectGambleButtonLabel = perfectGambleButton.GetComponentInChildren<TextMeshProUGUI>();
+        BuildPerfectGambleModal(canvasObject.transform);
+    }
+
+    private void BuildPerfectGambleModal(Transform parent)
+    {
+        perfectGambleModal = new GameObject("Perfect Gamble Confirmation",
+            typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+        perfectGambleModal.SetParent(parent, false);
+        perfectGambleModal.anchorMin = Vector2.zero;
+        perfectGambleModal.anchorMax = Vector2.one;
+        perfectGambleModal.offsetMin = Vector2.zero;
+        perfectGambleModal.offsetMax = Vector2.zero;
+        Image dim = perfectGambleModal.GetComponent<Image>();
+        dim.color = new Color(0.015f, 0.018f, 0.022f, 0.78f);
+        dim.raycastTarget = true;
+
+        RectTransform box = CreateCenteredRect("Perfect Gamble Panel", perfectGambleModal,
+            Vector2.zero, new Vector2(610f, 300f));
+        Image boxImage = box.gameObject.AddComponent<Image>();
+        boxImage.color = new Color(0.075f, 0.073f, 0.068f, 0.98f);
+        boxImage.raycastTarget = true;
+        TextMeshProUGUI title = CreateCenteredText("Perfect Gamble Title", box,
+            new Vector2(0f, 96f), new Vector2(550f, 42f), 30f,
+            new Color(0.90f, 0.68f, 0.34f));
+        title.text = "PERFECT GAMBLE?";
+        TextMeshProUGUI body = CreateCenteredText("Perfect Gamble Warning", box,
+            new Vector2(0f, 24f), new Vector2(530f, 100f), 20f,
+            new Color(0.88f, 0.86f, 0.80f));
+        body.text = "Replace your entire hand, including decayed and rotten cards?\nYou will draw a fresh hand, but lose every card currently held.\nThis can only be used once per round.";
+        body.enableWordWrapping = true;
+        CreateCenteredButton("Confirm Perfect Gamble", box, new Vector2(-112f, -94f),
+            new Vector2(190f, 48f), "GAMBLE", ConfirmPerfectGamble);
+        CreateCenteredButton("Cancel Perfect Gamble", box, new Vector2(112f, -94f),
+            new Vector2(190f, 48f), "CANCEL", CancelPerfectGamble);
+        perfectGambleModal.gameObject.SetActive(false);
+    }
+
+    private void RequestPerfectGamble()
+    {
+        if (GameManager.Instance != null) GameManager.Instance.RequestPerfectGamble();
+    }
+    private void ConfirmPerfectGamble()
+    {
+        if (GameManager.Instance != null) GameManager.Instance.ConfirmPerfectGamble();
+    }
+    private void CancelPerfectGamble()
+    {
+        if (GameManager.Instance != null) GameManager.Instance.CancelPerfectGamble();
+    }
+    private static RectTransform CreateCenteredRect(string name, Transform parent,
+        Vector2 offset, Vector2 size)
+    {
+        RectTransform rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = offset;
+        rect.sizeDelta = size;
+        return rect;
+    }
+    private static TextMeshProUGUI CreateCenteredText(string name, Transform parent,
+        Vector2 offset, Vector2 size, float fontSize, Color color)
+    {
+        TextMeshProUGUI label = CreateCenteredRect(name, parent, offset, size)
+            .gameObject.AddComponent<TextMeshProUGUI>();
+        label.font = TMP_Settings.defaultFontAsset;
+        label.fontSize = fontSize;
+        label.color = color;
+        label.alignment = TextAlignmentOptions.Center;
+        label.raycastTarget = false;
+        return label;
+    }
+    private static Button CreateButton(string name, Transform parent, Vector2 offset,
+        Vector2 size, string label, UnityAction onClick)
+    {
+        RectTransform rect = CreateRect(name, parent, offset, size);
+        return BuildButton(rect, size, label, onClick);
+    }
+    private static Button CreateCenteredButton(string name, Transform parent, Vector2 offset,
+        Vector2 size, string label, UnityAction onClick)
+    {
+        RectTransform rect = CreateCenteredRect(name, parent, offset, size);
+        return BuildButton(rect, size, label, onClick);
+    }
+    private static Button BuildButton(RectTransform rect, Vector2 size, string label,
+        UnityAction onClick)
+    {
+        Image image = rect.gameObject.AddComponent<Image>();
+        image.color = new Color(0.22f, 0.20f, 0.17f, 1f);
+        Button button = rect.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        ColorBlock colors = button.colors;
+        colors.normalColor = new Color(0.22f, 0.20f, 0.17f, 1f);
+        colors.highlightedColor = new Color(0.36f, 0.29f, 0.20f, 1f);
+        colors.pressedColor = new Color(0.12f, 0.11f, 0.10f, 1f);
+        colors.disabledColor = new Color(0.16f, 0.16f, 0.16f, 0.7f);
+        button.colors = colors;
+        TextMeshProUGUI text = CreateCenteredText(rect.name + " Label", rect,
+            Vector2.zero, size - new Vector2(16f, 8f), 18f,
+            new Color(0.92f, 0.87f, 0.76f));
+        text.text = label;
+        button.onClick.AddListener(onClick);
+        return button;
     }
 
     private static TextMeshProUGUI CreateIngredient(Transform parent, string name, float x)

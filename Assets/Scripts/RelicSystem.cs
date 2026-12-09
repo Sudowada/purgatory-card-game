@@ -152,6 +152,7 @@ public class RelicSystem : MonoBehaviour
     private HashSet<ComboType> _combosSeenThisRun = new HashSet<ComboType>();
     private float _comboBankBonus = 0f;
     public bool gamblerDiscardAvailable = false;
+    public bool CanUsePerfectGamble => HasRelic(RelicType.PerfectGamble) && gamblerDiscardAvailable;
     public int  goldenCardIndex         = -1;
     private bool _goldenCardInPlay      = false;
     // Tactical Delay alternates on committed offers: half Points, then +2 Mult.
@@ -225,6 +226,12 @@ public class RelicSystem : MonoBehaviour
             gamblerDiscardAvailable = true;
         if (type == RelicType.TacticalDelay)
             _tacticalBonusNextHand = false; // first played hand is the half-Points hand
+    }
+    public bool TryConsumePerfectGamble()
+    {
+        if (!CanUsePerfectGamble) return false;
+        gamblerDiscardAvailable = false;
+        return true;
     }
     private void Recalculate()
     {
