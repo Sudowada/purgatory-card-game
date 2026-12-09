@@ -916,8 +916,6 @@ public class RelicSystem : MonoBehaviour
             RelicType.BarbedThimble   => has(RelicType.DoubleDecay)    ? "Synergy: More targets to block" :
                                          has(RelicType.ThreadbareGloves)? "Synergy: Block for Points and Mult" :
                                          has(RelicType.TinCup)         ? "Synergy: Block for gold and Mult" : "",
-            RelicType.BentRuler       => has(RelicType.RationTicket)   ? "Synergy: Narrow wins pay gold" : "",
-            RelicType.RationTicket    => has(RelicType.BentRuler)      ? "Synergy: Narrow wins stack xMult" : "",
             RelicType.TailorsNeedle   => has(RelicType.BurntMatch)     ? "Synergy: Same-suit Points and Mult" :
                                          has(RelicType.SpadeSeal)      ? "Synergy: Spade Points and Mult" :
                                          has(RelicType.HeartSeal)      ? "Synergy: Heart Points and Mult" :
