@@ -378,7 +378,7 @@ public class ShopManager : MonoBehaviour
             allTypes = new List<RelicType>((RelicType[])System.Enum.GetValues(typeof(RelicType)));
             if (RelicSystem.Instance != null)
                 allTypes.RemoveAll(t => RelicSystem.Instance.HasRelic(t));
-            allTypes.RemoveAll(t => t == RelicType.PokerChip && !IsRelicUnlocked(t, round));
+            allTypes.RemoveAll(t => !IsRelicUnlocked(t, round));
         }
         if (allTypes.Count == 0) return null;
         RelicType picked;
@@ -527,7 +527,7 @@ public class ShopManager : MonoBehaviour
         foreach (RelicType type in System.Enum.GetValues(typeof(RelicType)))
         {
             if (exclude.Contains(type)) continue;
-            if (type == RelicType.PokerChip && !IsRelicUnlocked(type, stage))
+            if (!IsRelicUnlocked(type, stage))
                 continue;
             available.Add(type);
         }
