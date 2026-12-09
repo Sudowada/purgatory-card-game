@@ -739,8 +739,8 @@ public class RelicSystem : MonoBehaviour
         RelicType.PlasticSpoon     => new Relic(type, RelicCategory.ComboEngine,       "Plastic Spoon",     "+1 Point per hand played.", "Cheap, but still useful."),
         RelicType.MetalSpoon       => new Relic(type, RelicCategory.ComboEngine,       "Metal Spoon",       "+3 Points per hand played with exactly 2 cards.", "It survived the kitchen."),
         RelicType.GoldenSpoon      => new Relic(type, RelicCategory.ComboEngine,       "Golden Spoon",      "+4 Points per hand played with exactly 1 card.", "A little luxury in a small cell."),
-        RelicType.CrackedButton    => new Relic(type, RelicCategory.ScalingMultiplier, "+2 Mult per distinct rank played this battle.", "It came loose one by one."),
-        RelicType.ThreadbareGloves => new Relic(type, RelicCategory.DecayManipulation, "+6 Points to cards in hand after a perfect block.", "The last layer still holds."),
+        RelicType.CrackedButton    => new Relic(type, RelicCategory.ScalingMultiplier, "Cracked Button", "+2 Mult per distinct rank played this battle.", "It came loose one by one."),
+        RelicType.ThreadbareGloves => new Relic(type, RelicCategory.DecayManipulation, "Threadbare Gloves", "+6 Points to cards in hand after a perfect block.", "The last layer still holds."),
         RelicType.RationTicket     => new Relic(type, RelicCategory.RuleChanger,       "Ration Ticket",     "+1 gold when you win by 1-2.", "A narrow victory still earns a meal."),
         _ => new Relic(type, RelicCategory.RuleChanger, "Unknown", "???")
     };
