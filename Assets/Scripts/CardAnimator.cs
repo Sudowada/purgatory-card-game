@@ -137,22 +137,23 @@ public class CardAnimator : MonoBehaviour
             if (card == null) continue;
 
             Transform cardTransform = card.transform;
-            int   idx        = i;
-            float delay      = idx * staggerDelay;
+            Vector3 destination = cardTransform.position;
+            Vector3 destinationScale = cardTransform.localScale;
+            float delay = i * staggerDelay;
+
+            // Stage the whole card at the deck before its stagger delay. Suit and
+            // value text are children of the card, so they travel in sync with it.
+            cardTransform.DOKill();
+            cardTransform.position = deckPos;
+            cardTransform.localScale = destinationScale * 0.3f;
 
             DOVirtual.DelayedCall(delay, () =>
             {
                 if (card == null) return;
 
-                Vector3 destination = cardTransform.position;
-
-                cardTransform.DOKill();
-                cardTransform.position   = deckPos;
-                cardTransform.localScale = cardTransform.localScale * 0.3f;
-
                 Sequence seq = DOTween.Sequence();
                 seq.Append(cardTransform.DOMove(destination, drawFlyDuration).SetEase(Ease.OutCubic));
-                seq.Join(cardTransform.DOScale(cardTransform.localScale / 0.3f, drawFlyDuration).SetEase(Ease.OutBack));
+                seq.Join(cardTransform.DOScale(destinationScale, drawFlyDuration).SetEase(Ease.OutBack));
                 seq.OnComplete(() => SpawnSparks(destination, false, 5));
             });
         }
