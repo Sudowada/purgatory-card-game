@@ -672,9 +672,9 @@ public class RelicSystem : MonoBehaviour
             mulMult *= 2f;
         if (HasRelic(RelicType.DoubleBladedKnife))
             mulMult *= 3f;
-        // ── RotAlchemist: each decay stack adds +15% to additiveMult ─────────
+        // ── RotAlchemist: each decay stack adds +1 additive Mult ─────────────
         if (HasRelic(RelicType.RotAlchemist) && cards != null)
-            addMult += cards.Sum(c => c.decayLevel) * 0.15f;
+            addMult += cards.Sum(c => c != null ? c.decayLevel : 0);
         // ── PairAddict: triples additive mult for pairs ───────────────────────
         if (HasRelic(RelicType.PairAddict) &&
             (result.combo == ComboType.Pair || result.combo == ComboType.TwoPair))
@@ -844,7 +844,7 @@ public class RelicSystem : MonoBehaviour
         RelicType.ComboMachine    => new Relic(type, RelicCategory.RuleChanger,       "Combo Machine",    "Pairs score as Three of a Kind.",                                     "Two becomes three in purgatory."),
         RelicType.CardCycler      => new Relic(type, RelicCategory.RuleChanger,       "Card Cycler",      "+1 Mult per 4 cards drawn.",                           "Motion is survival."),
         RelicType.TacticalDelay   => new Relic(type, RelicCategory.RuleChanger,       "Tactical Delay",   "Alternates each played hand: half Points, then +2 Mult on the next hand. Repeats.",                                "Patience sharpens the blade."),
-        RelicType.RotAlchemist    => new Relic(type, RelicCategory.DecayManipulation, "Rot Alchemist",    "Each decay stack on played cards adds +0.15 Mult.",           "Ruin is a resource."),
+        RelicType.RotAlchemist    => new Relic(type, RelicCategory.DecayManipulation, "Rot Alchemist",    "+1 Mult per decay stack on played cards.",           "Ruin is a resource."),
         RelicType.CorrosionEngine => new Relic(type, RelicCategory.DecayManipulation, "Corrosion Engine", "Decay stacks increase face value instead of decreasing it.",           "Corruption breeds power."),
         RelicType.SlowRot         => new Relic(type, RelicCategory.DecayManipulation, "Slow Rot",         "Cards only decay every other turn.",                                   "Time moves differently here."),
         RelicType.RotBurst        => new Relic(type, RelicCategory.DecayManipulation, "Rot Burst",        "When a card fully rots, gain +10 flat score.",                        "Death is an offering."),
