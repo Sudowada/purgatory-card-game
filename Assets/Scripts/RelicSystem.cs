@@ -24,6 +24,7 @@ public enum RelicType
     SootRag, DiscardMult, PlasticSpoon, MetalSpoon, GoldenSpoon, CrackedButton, ThreadbareGloves, RationTicket,
     BarbedThimble, TailorsNeedle,
     CouponStub, LuckyPenny, LooseThread, Scorecard, PennyJar, InterestSlip,
+    BrokenVase, PunchedTicket, DoubleBladedKnife, BrokenGlasses,
 }
 public enum RelicRarity { Common, Uncommon, Rare }
 
@@ -133,6 +134,7 @@ public class RelicSystem : MonoBehaviour
             RelicType.BarbedThimble => $"Current: +{_barbedThimbleMultThisBattle:0.##} Mult",
             RelicType.TurnInvestor => $"Current: +{(ShopManager.Instance != null ? ShopManager.Instance.playerGold / 5 * 2 : 0)} Mult",
             RelicType.BentRuler => $"Current: x{1f + earned:0.00} xMult",
+            RelicType.BrokenVase => $"Current: +{earned:0.##} xMult",
             RelicType.LoneWolf => $"Current: +{earned:0.##} xMult",
             RelicType.GrindCore => $"Current: +{earned:0.##} xMult",
             RelicType.HighValueInvest => $"Current: +{earned:0.##} xMult",
@@ -207,13 +209,17 @@ public class RelicSystem : MonoBehaviour
             case RelicType.DoubleDecay:
             case RelicType.BentRuler:
             case RelicType.FinalImpression:
+            case RelicType.BrokenVase:
+            case RelicType.DoubleBladedKnife:
                 return RelicRarity.Rare;
             // Loaded Dice and Turn Investor give +Mult, not xMult.
             case RelicType.LoadedDice:
             case RelicType.TurnInvestor:
             case RelicType.RerollToken: return RelicRarity.Uncommon;
             case RelicType.PennyJar:
-            case RelicType.InterestSlip: return RelicRarity.Common;
+            case RelicType.InterestSlip:
+            case RelicType.PunchedTicket: return RelicRarity.Common;
+            case RelicType.BrokenGlasses: return RelicRarity.Uncommon;
             case RelicType.CoinFlip:
             case RelicType.BrokenGlass: return RelicRarity.Uncommon;
             case RelicType.TinCup:
@@ -340,6 +346,7 @@ public class RelicSystem : MonoBehaviour
         if (rank >= 11 && HasRelic(RelicType.RoyalCourt)) bonus += 8;
         if (rank >= 2 && rank <= 4 && HasRelic(RelicType.SmallChange)) bonus += 6;
         if (rank == 1 && HasRelic(RelicType.AceInTheHole)) bonus += 20;
+        if (HasRelic(RelicType.BrokenGlasses)) bonus += 10;
         return bonus;
     }
 
@@ -462,7 +469,13 @@ public class RelicSystem : MonoBehaviour
             val += 5;
         return val;
     }
-    public int GetEffectiveFaceValue(Card card) => card == null ? 0 : card.faceValue + (HasRelic(RelicType.FinalImpression) && card.isDecayed ? 20 : 0);
+    public int GetEffectiveFaceValue(Card card)
+    {
+        if (card == null) return 0;
+        int value = card.faceValue - (HasRelic(RelicType.BrokenGlasses) ? 1 : 0);
+        if (HasRelic(RelicType.FinalImpression) && card.isDecayed) value += 20;
+        return Mathf.Max(0, value);
+    }
     public int OnCardFullyRotted(Card card)
     {
         if (HasRelic(RelicType.RotBurst))
@@ -523,6 +536,10 @@ public class RelicSystem : MonoBehaviour
         // while tails removes it. This prevents poker-chip free immunity.
         if (result.isPenalty)
         {
+            if (consumeOneShotEffects && HasRelic(RelicType.BrokenVase))
+                GainMult(RelicType.BrokenVase, 0.1f);
+            if (consumeOneShotEffects && HasRelic(RelicType.PunchedTicket))
+                ShopManager.Instance?.AddGold(2);
             int penalty = result.penaltyAmount;
             if (HasRelic(RelicType.GlassCannon)) penalty = Mathf.RoundToInt(penalty * 2f);
             result.penaltyAmount = penalty;
@@ -642,6 +659,8 @@ public class RelicSystem : MonoBehaviour
         // ── DoubleDecay: ×2 multiplicative ───────────────────────────────────
         if (HasRelic(RelicType.DoubleDecay))
             mulMult *= 2f;
+        if (HasRelic(RelicType.DoubleBladedKnife))
+            mulMult *= 3f;
         // ── RotAlchemist: each decay stack adds +15% to additiveMult ─────────
         if (HasRelic(RelicType.RotAlchemist) && cards != null)
             addMult += cards.Sum(c => c.decayLevel) * 0.15f;
@@ -719,8 +738,10 @@ public class RelicSystem : MonoBehaviour
     }
     public int ModifyEnemyValue(int baseVal)
     {
-        if (HasRelic(RelicType.GlassCannon)) return baseVal * 2;
-        return baseVal;
+        int modified = baseVal;
+        if (HasRelic(RelicType.DoubleBladedKnife)) modified += 10;
+        if (HasRelic(RelicType.GlassCannon)) modified *= 2;
+        return modified;
     }
     public static Relic MakeRelicStatic(RelicType type) => type switch
     {
@@ -854,6 +875,10 @@ public class RelicSystem : MonoBehaviour
         RelicType.Scorecard        => new Relic(type, RelicCategory.ComboEngine,       "Scorecard",        "+2 Points per played card when you win by 1–3.", "Every narrow win counts."),
         RelicType.PennyJar        => new Relic(type, RelicCategory.ScalingMultiplier, "Penny Jar", "+1 gold per reroll.", "It never stays empty."),
         RelicType.InterestSlip    => new Relic(type, RelicCategory.ScalingMultiplier, "Interest Slip", "+1 gold per 10 held at battle reward.", "Small sums grow."),
+        RelicType.BrokenVase    => new Relic(type, RelicCategory.ScalingMultiplier, "Broken Vase", "Each loss: +0.1 xMult. Stacks this run.", "A crack for every defeat."),
+        RelicType.PunchedTicket => new Relic(type, RelicCategory.RuleChanger, "Punched Ticket", "Each loss: +2 gold.", "A poor hand still buys supper."),
+        RelicType.DoubleBladedKnife => new Relic(type, RelicCategory.RiskChallenge, "Double Bladed Knife", "Enemy face value +10; x3 xMult.", "Both edges cut."),
+        RelicType.BrokenGlasses => new Relic(type, RelicCategory.ComboEngine, "Broken Glasses", "Your cards: −1 face value, +10 Points.", "The world looks closer."),
         _ => new Relic(type, RelicCategory.RuleChanger, "Unknown", "???")
     };
     public string GetSynergyHint(RelicType type)
@@ -905,6 +930,9 @@ public class RelicSystem : MonoBehaviour
                                          has(RelicType.CouponStub)     ? "Synergy: Cheaper rerolls pay gold" :
                                          has(RelicType.CoinFlip)        ? "Synergy: Coin Flip rerolls pay gold" : "",
             RelicType.InterestSlip    => has(RelicType.TurnInvestor)   ? "Synergy: Gold adds interest and +Mult" : "",
+            RelicType.BrokenVase       => has(RelicType.PunchedTicket)  ? "Synergy: Losses add xMult and gold" : "",
+            RelicType.PunchedTicket    => has(RelicType.BrokenVase)     ? "Synergy: Losses add gold and xMult" : "",
+            RelicType.DoubleBladedKnife => has(RelicType.GlassCannon)   ? "Synergy: Enemy +10, x6 xMult" : "",
             RelicType.CouponStub      => has(RelicType.LoadedDice)     ? "Synergy: Cheaper rerolls still stack Mult" :
                                          has(RelicType.RerollToken)    ? "Synergy: Free rerolls plus a paid discount" : "",
             RelicType.LuckyPenny      => has(RelicType.LoadedDice)     ? "Synergy: Rerolls stack Mult and Rare odds" :
