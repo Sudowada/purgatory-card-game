@@ -45,7 +45,7 @@ public class GameManager : MonoBehaviour
         for (int round = 1; round <= PlayableRounds; round++)
             Debug.Log($"[Run] Round {round}/{PlayableRounds}: target {GetRoundTarget(round)}");
     }
-    // �� UI References ���������������������������������������������������������
+    // ── UI References ─────────────────────────────────────────────────────────
     private TextMeshProUGUI scoreText;
     private TextMeshProUGUI roundText;
     private TextMeshProUGUI enemyCardText;
@@ -73,7 +73,7 @@ public class GameManager : MonoBehaviour
     private Button          shopLeaveBtn;
     private GameObject      gameOverPanel;
     private TextMeshProUGUI gameOverScoreText;
-    // �� Runtime refs ����������������������������������������������������������
+    // ── Runtime refs ──────────────────────────────────────────────────────────
     private AltarScene   altarScene;
     private CardAnimator cardAnimator;
     private DeckVisual   deckVisual;
@@ -85,23 +85,16 @@ public class GameManager : MonoBehaviour
     private bool perfectGambleConfirmationOpen;
     public bool PerfectGambleConfirmationOpen => perfectGambleConfirmationOpen;
     public int DiscardSelectionCount => pendingDiscardCards.Count;
-    private bool CanPlayOfferingIgnoringGambleDialog => !runFinished && handInitialized && roundStarted && IsSeated &&
-        !pendingRoundStart && !roundEndInProgress && !isAnimating && !inShop &&
-        !_inputBlocked && handsLeft > 0;
-    public bool CanUsePerfectGamble => !perfectGambleConfirmationOpen &&
-        CanUsePerfectGambleNow();
-    public bool CanConfirmPerfectGamble => perfectGambleConfirmationOpen &&
-        CanUsePerfectGambleNow();
     public int DiscardActionsRemaining => Mathf.Max(0, discardActionsPerHand - discardsUsedThisHand);
     public string DiscardSelectionLabel => string.Join("  ",
         pendingDiscardCards.Where(c => c != null)
             .Select(c => c.GetDisplayValue() + c.cardSuit));
     public string DiscardHudStatus => DiscardActionsRemaining <= 0
-        ? "DISCARD USED  �  RESET NEXT HAND"
+        ? "DISCARD USED  ·  RESET NEXT HAND"
         : pendingDiscardCards.Count == 0
-            ? "DISCARD 0/3  �  HOVER + D TO MARK"
-            : $"DISCARD {pendingDiscardCards.Count}/3  �  HOVER + D  �  {DiscardSelectionLabel}";
-    // �� Game State ������������������������������������������������������������
+            ? "DISCARD 0/3  ·  HOVER + D TO MARK"
+            : $"DISCARD {pendingDiscardCards.Count}/3  ·  HOVER + D  ·  {DiscardSelectionLabel}";
+    // ── Game State ────────────────────────────────────────────────────────────
     private List<Card> selectedCards = new List<Card>();
     private int  roundScore          = 0;
     private int  totalScore          = 0;
@@ -172,10 +165,15 @@ public class GameManager : MonoBehaviour
     [Tooltip("Runtime hook for the no_sacrifice relic. Played cards are discarded for this round.")]
     [SerializeField] private bool noSacrificeActive;
     public void SetNoSacrificeActive(bool active) => noSacrificeActive = active;
-    public bool CanPlayOffering => !perfectGambleConfirmationOpen &&
-        CanPlayOfferingIgnoringGambleDialog;
+    private bool CanPlayOfferingIgnoringGambleDialog => !runFinished && handInitialized && roundStarted && IsSeated &&
+        !pendingRoundStart && !roundEndInProgress && !isAnimating && !inShop &&
+        !_inputBlocked && handsLeft > 0;
+    public bool CanPlayOffering => !perfectGambleConfirmationOpen && CanPlayOfferingIgnoringGambleDialog;
     public bool ShouldRefillOffering => !runFinished && !_thresholdReached && handsLeft > 0;
     public int CardsRemainingInDrawPile => Mathf.Max(0, currentDeck.Count - deckIndex);
+    public bool CanUsePerfectGamble => !perfectGambleConfirmationOpen && CanUsePerfectGambleNow();
+    public bool CanConfirmPerfectGamble => perfectGambleConfirmationOpen && CanUsePerfectGambleNow();
+
     private bool CanUsePerfectGambleNow()
     {
         RelicSystem relics = RelicSystem.Instance;
@@ -212,14 +210,14 @@ public class GameManager : MonoBehaviour
             ShowMessage("Perfect Gamble can no longer be used.");
             return;
         }
-
-        perfectGambleConfirmationOpen = false;
-        if (!RelicSystem.Instance.TryConsumePerfectGamble())
+        RelicSystem relics = RelicSystem.Instance;
+        if (relics == null || !relics.TryConsumePerfectGamble())
         {
-            RefreshOfferingHUD();
+            CancelPerfectGamble();
             ShowMessage("Perfect Gamble was already used this round.");
             return;
         }
+        perfectGambleConfirmationOpen = false;
         StartCoroutine(PerfectGambleRoutine());
     }
 
@@ -228,30 +226,28 @@ public class GameManager : MonoBehaviour
         isAnimating = true;
         pendingDiscardCards.Clear();
         selectedCards.Clear();
-        List<Card> replacedCards = handHolder.cards
+        List<Card> replacedCards = handHolder.cards.Where(c => c != null)
             .OrderBy(c => c.transform.GetSiblingIndex()).ToList();
-
         foreach (Card card in replacedCards)
         {
-            if (card == null) continue;
             discardPile.Add((card.cardValue, card.cardSuit));
             card.Deselect();
         }
         foreach (Card slot in replacedCards)
-            TryAssignNextCard(slot); // Replaces the entire hand, including decayed/rotten cards.
+            TryAssignNextCard(slot); // Also clears decay and rot on replaced cards.
 
-        CardOfferingController offering = FindFirstObjectByType<CardOfferingController>();
+        CardOfferingController offering = cachedOfferingController;
         if (offering != null && offering.DeckDrawPoint != null)
         {
             offering.SetResolutionInputLocked(true);
             handHolder.SetHandVisible(false);
             foreach (Card card in replacedCards)
             {
-                Card3DInteractable physical = card != null
-                    ? card.GetComponentInParent<Card3DInteractable>(true) : null;
+                Card3DInteractable physical = card.GetComponentInParent<Card3DInteractable>(true);
                 if (physical == null) continue;
                 offering.PlaceNewDrawAtDeck(physical);
                 physical.ReturnToHandState();
+                physical.gameObject.SetActive(true);
                 handHolder.SetCardVisible(card, true);
                 if (initialDrawStagger > 0f)
                     yield return new WaitForSeconds(initialDrawStagger * 0.5f);
@@ -264,7 +260,6 @@ public class GameManager : MonoBehaviour
         {
             yield return StartCoroutine(cardAnimator.DrawCards(replacedCards));
         }
-
         deckVisual?.UpdateCounts(CardsRemainingInDrawPile,
             discardPile.Count + sacrificedPile.Count);
         UpdateHUD();
@@ -401,16 +396,16 @@ public class GameManager : MonoBehaviour
     private bool _inputBlocked        = false;
     private int  _queuedNextCardValue = -1;
     private int  _queuedDecayPenalty  = 0;
-    // �� Breakdown row cache ���������������������������������������������������
+    // ── Breakdown row cache ───────────────────────────────────────────────────
     private TextMeshProUGUI[] _breakSrc = new TextMeshProUGUI[3];
     private TextMeshProUGUI[] _breakVal = new TextMeshProUGUI[3];
     private bool _breakdownCached = false;
-    // �� Unity Lifecycle �������������������������������������������������������
+    // ── Unity Lifecycle ───────────────────────────────────────────────────────
     void Awake()
     {
         if (Instance == null) Instance = this;
         else { Destroy(gameObject); return; }
-        Debug.Log("[HandFlow] GameManager Awake - seated-hand fix v2.");
+        Debug.Log("[HandFlow] GameManager Awake — seated-hand fix v2.");
         if (GetComponent<ScoreHUD>() == null) gameObject.AddComponent<ScoreHUD>();
         if (GetComponent<ShopRelicInterface>() == null) gameObject.AddComponent<ShopRelicInterface>();
         if (GetComponent<RelicSystem>()       == null) gameObject.AddComponent<RelicSystem>();
@@ -430,7 +425,7 @@ public class GameManager : MonoBehaviour
     private CardOfferingController cachedOfferingController;
     void Start()
     {
-        Debug.Log("[HandFlow] GameManager Start - preparing hand initialization.");
+        Debug.Log("[HandFlow] GameManager Start — preparing hand initialization.");
         StartCoroutine(WaitForHandThenInit());
     }
     private IEnumerator WaitForHandThenInit()
@@ -504,7 +499,7 @@ public class GameManager : MonoBehaviour
             handHolder.SetHandVisible(true);
         }
     }
-    // �� UI Wiring �������������������������������������������������������������
+    // ── UI Wiring ─────────────────────────────────────────────────────────────
     public void SetUIReferences(
         TextMeshProUGUI score, TextMeshProUGUI round, TextMeshProUGUI enemy,
         TextMeshProUGUI combo, TextMeshProUGUI hands, TextMeshProUGUI gold,
@@ -554,7 +549,7 @@ public class GameManager : MonoBehaviour
         if (shopBurnBtn)          shopBurnBtn.onClick.AddListener(OnBurnCard);
         if (shopLeaveBtn)         shopLeaveBtn.onClick.AddListener(OnLeaveShop);
     }
-    // �� Card Events �����������������������������������������������������������
+    // ── Card Events ───────────────────────────────────────────────────────────
     private void HideOriginalDeckUI()
     {
         string[] toHide = { "Deck", "JokerCardGroup", "ConsumableGroup" };
@@ -595,7 +590,7 @@ public class GameManager : MonoBehaviour
         UpdateHUD();
         RefreshScorePreview();
     }
-    // �� Score Preview ���������������������������������������������������������
+    // ── Score Preview ─────────────────────────────────────────────────────────
     private void CacheBreakdownRefs()
     {
         if (_breakdownCached) return;
@@ -631,8 +626,8 @@ public class GameManager : MonoBehaviour
         if (!TryGetLiveScorePreview(out ComboResult result))
         {
             if (comboNameTMP != null) comboNameTMP.text = "Select cards";
-            if (chipsTMP     != null) chipsTMP.text     = "-";
-            if (multTMP      != null) multTMP.text      = "-";
+            if (chipsTMP     != null) chipsTMP.text     = "—";
+            if (multTMP      != null) multTMP.text      = "—";
             if (finalTMP     != null) { finalTMP.text = ""; finalTMP.enabled = false; }
             ClearBreakdown();
             TierBarController.Instance?.SetTier(0, 0f, "");
@@ -648,7 +643,7 @@ public class GameManager : MonoBehaviour
         }
         // Do not reveal the final projected score before OFFER.
         if (finalTMP != null) { finalTMP.text = ""; finalTMP.enabled = false; }
-        // �� Tier bar ���������������������������������������������������������
+        // ── Tier bar ─────────────────────────────────────────────────────────
         int tierIndex = result.isPenalty ? 0 : Mathf.Clamp(result.diffDots, 0, 8);
         float fillFraction = 0f;
         if (!result.isPenalty)
@@ -670,7 +665,7 @@ public class GameManager : MonoBehaviour
         string nextHint = result.isPenalty
             ? $"+{Mathf.Abs(result.difference)} to escape"
             : result.nextTierAt > 0
-                ? $"+{result.nextTierAt}  x{result.nextTierMult:0.##}"
+                ? $"+{result.nextTierAt} → x{result.nextTierMult:0.##}"
                 : "MAX TIER";
         TierBarController.Instance?.SetTier(tierIndex, fillFraction, nextHint);
         // Keep tierTMP in sync for fallback
@@ -678,7 +673,7 @@ public class GameManager : MonoBehaviour
             tierTMP.text = result.isPenalty ? "PENALTY" : result.diffDotStr;
         if (nextHintTMP != null)
             nextHintTMP.text = nextHint;
-        // �� Breakdown rows ����������������������������������������������������
+        // ── Breakdown rows ────────────────────────────────────────────────────
         // Row 0: Base points
         SetBreakdownRow(0,
             $"Base points ({result.comboName})",
@@ -692,7 +687,7 @@ public class GameManager : MonoBehaviour
         {
             SetBreakdownRow(2,
                 $"PENALTY (diff {result.difference})",
-                $"-{result.penaltyAmount} pts");
+                $"−{result.penaltyAmount} pts");
         }
         else
         {
@@ -876,7 +871,7 @@ public class GameManager : MonoBehaviour
         var go = GameObject.Find(goName);
         return go?.GetComponent<TextMeshProUGUI>();
     }
-    // �� Round Flow ������������������������������������������������������������
+    // ── Round Flow ────────────────────────────────────────────────────────────
     private void StartRound()
     {
         if (runFinished) return;
@@ -1012,7 +1007,7 @@ public class GameManager : MonoBehaviour
         enemyTelegraph?.RollNextTelegraph();
         Debug.Log($"[HandFlow] Deal finished; visible={IsSeated}, handSize={handHolder.cards.Count}.");
     }
-    // �� Play ������������������������������������������������������������������
+    // ── Play ──────────────────────────────────────────────────────────────────
     public void OnPlayPressed()
     {
         if (runFinished || isAnimating || inShop || _inputBlocked) return;
@@ -1105,8 +1100,8 @@ public class GameManager : MonoBehaviour
         ResetHandDiscardState();
         isAnimating = false;
     }
-    // �� Play (from the 3D altar / CardOfferingController) �����������������������
-    // Parallel path to OnPlayPressed/PlayRoutine above - kept separate so the
+    // ── Play (from the 3D altar / CardOfferingController) ───────────────────────
+    // Parallel path to OnPlayPressed/PlayRoutine above — kept separate so the
     // existing 2D-selection flow is never touched. Scoring math, relics,
     // consumables, decay and event triggers are identical; the differences are:
     //   - toPlay is passed in directly (already chosen via altar staging)
@@ -1187,7 +1182,7 @@ public class GameManager : MonoBehaviour
         }
         foreach (Card card in toPlay)
             card.Deselect();
-        // No cardAnimator.PlayCards() here - the altar's own burn/flame
+        // No cardAnimator.PlayCards() here — the altar's own burn/flame
         // visual is the "play" animation for this path.
         yield return new WaitForSeconds(offeredAttackLeadIn);
         bool frozen = ConsumableSystem.Instance != null
@@ -1211,7 +1206,7 @@ public class GameManager : MonoBehaviour
         else if (handsLeft <= 0 || handHolder.cards.Count == 0)
             TriggerGameOver();
     }
-    // �� Threshold / Round Complete ��������������������������������������������
+    // ── Threshold / Round Complete ────────────────────────────────────────────
     private void OnThresholdReached()
     {
         if (runFinished || roundEndInProgress) return;
@@ -1299,9 +1294,9 @@ public class GameManager : MonoBehaviour
         FinishRun(false);
         if (gameOverPanel != null)     gameOverPanel.SetActive(true);
         if (gameOverScoreText != null) gameOverScoreText.text = $"Final Score: {totalScore}";
-        Debug.Log($"GAME OVER - Final Score: {totalScore}");
+        Debug.Log($"GAME OVER — Final Score: {totalScore}");
     }
-    // �� Shop ������������������������������������������������������������������
+    // ── Shop ──────────────────────────────────────────────────────────────────
     public void OpenShop()
     {
         if (inShop || runFinished) return;
@@ -1338,7 +1333,7 @@ public class GameManager : MonoBehaviour
         if (goldDisp != null)
         {
             var t = goldDisp.GetComponent<TMPro.TextMeshProUGUI>();
-            if (t != null) t.text = $"? {shop.playerGold}g";
+            if (t != null) t.text = $"✦ {shop.playerGold}g";
         }
         if (shop.offeredRelic != null)
         {
@@ -1405,14 +1400,14 @@ public class GameManager : MonoBehaviour
         if (shopPanel != null) shopPanel.SetActive(false);
         StartRound();
     }
-    // �� Decay �����������������������������������������������������������������
-    // �� HUD �������������������������������������������������������������������
+    // ── Decay ─────────────────────────────────────────────────────────────────
+    // ── HUD ───────────────────────────────────────────────────────────────────
     private void UpdateHUD()
     {
         int gold = ShopManager.Instance != null ? ShopManager.Instance.playerGold : 0;
         if (scoreText)     scoreText.text     = roundScore.ToString();
         if (roundText)     roundText.text     = roundNumber.ToString();
-        if (enemyCardText) enemyCardText.text = currentEnemyCard > 0 ? currentEnemyCard.ToString() : "-";
+        if (enemyCardText) enemyCardText.text = currentEnemyCard > 0 ? currentEnemyCard.ToString() : "—";
         if (goldText)      goldText.text      = $"{gold}g";
         if (handsText)     handsText.text     = $"{handsLeft}/{maxHands}";
         if (scoreFill != null && currentThreshold > 0)
@@ -1467,7 +1462,7 @@ public class GameManager : MonoBehaviour
                 comboResultText.DOFade(0f, 0.5f);
         });
     }
-    // �� Event System Helpers ��������������������������������������������������
+    // ── Event System Helpers ──────────────────────────────────────────────────
     public void SetInputBlocked(bool blocked) => _inputBlocked = blocked;
     public bool IsInputBlocked => _inputBlocked;
     public int  CurrentRoundNumber => roundNumber;
@@ -1513,7 +1508,7 @@ public class GameManager : MonoBehaviour
         var offering = FindFirstObjectByType<CardOfferingController>();
         if (offering != null) offering.SetResolutionInputLocked(true);
         Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
-        ShowMessage(won ? $"RUN COMPLETE - {PlayableRounds} rounds cleared!" : "RUN ENDED");
+        ShowMessage(won ? $"RUN COMPLETE — {PlayableRounds} rounds cleared!" : "RUN ENDED");
         Debug.Log($"[Run] {(won ? "Victory" : "Defeat")} at round {roundNumber}/{PlayableRounds}. Total score: {totalScore}");
     }
     private void OnGUI()
@@ -1540,4 +1535,3 @@ public class GameManager : MonoBehaviour
     }
 
 }
-
