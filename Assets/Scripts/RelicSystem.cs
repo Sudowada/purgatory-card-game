@@ -788,7 +788,7 @@ public class RelicSystem : MonoBehaviour
             "Burnt Match", "+30 Points if all played cards share a suit.",
             "One flare in the dark."),
         RelicType.BentRuler => new Relic(type, RelicCategory.ComboEngine,
-            "Bent Ruler", "Starts at x1.1. Win by 1–3: +0.1 Mult. Stacks.",
+            "Bent Ruler", "Starts at x1.1 Mult. Win by 1–3: +0.1 Mult. Stacks.",
             "The measure was never straight."),
         RelicType.FinalImpression => new Relic(type, RelicCategory.DecayManipulation,
             "Final Impression", "+20 face value per fully rotted card played.",
