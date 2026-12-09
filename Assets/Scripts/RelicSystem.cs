@@ -932,7 +932,7 @@ public class RelicSystem : MonoBehaviour
             RelicType.InterestSlip    => has(RelicType.TurnInvestor)   ? "Synergy: Gold adds interest and +Mult" : "",
             RelicType.BrokenVase       => has(RelicType.PunchedTicket)  ? "Synergy: Losses add xMult and gold" : "",
             RelicType.PunchedTicket    => has(RelicType.BrokenVase)     ? "Synergy: Losses add gold and xMult" : "",
-            RelicType.DoubleBladedKnife => has(RelicType.GlassCannon)   ? "Synergy: Enemy +10, x6 xMult" : "",
+            RelicType.DoubleBladedKnife => has(RelicType.GlassCannon)   ? "Synergy: Enemy +10, x9 xMult" : "",
             RelicType.CouponStub      => has(RelicType.LoadedDice)     ? "Synergy: Cheaper rerolls still stack Mult" :
                                          has(RelicType.RerollToken)    ? "Synergy: Free rerolls plus a paid discount" : "",
             RelicType.LuckyPenny      => has(RelicType.LoadedDice)     ? "Synergy: Rerolls stack Mult and Rare odds" :
