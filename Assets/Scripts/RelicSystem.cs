@@ -455,7 +455,7 @@ public class RelicSystem : MonoBehaviour
         foreach (Card card in cards)
         {
             if (card == null || card.hasPermanentEffect) continue;
-            if (Random.value < Mathf.Clamp01(0.02f + ShopManager.Instance.luck * 0.02f))
+            if (Random.value < ShopManager.Instance.GetLuckAdjustedChance(0.02f, 1f))
             {
                 card.hasPermanentEffect = true;
                 Debug.Log($"[Relics] Paint Bottle marked {card.GetDisplayValue()} of {card.cardSuit} for a permanent card effect.");
