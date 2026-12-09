@@ -1052,7 +1052,6 @@ public class GameManager : MonoBehaviour
             result.finalScore = RelicSystem.Instance.ApplyRelicModifiers(result, true, handHolder != null ? handHolder.cards : null);
             RelicSystem.Instance.OnSingleCardPlayed(toPlay.Count);
             RelicSystem.Instance.OnCardsPlayed(toPlay);
-            RelicSystem.Instance.OnCardsPlayed(toPlay);
         }
         int scoreBoost = 0;
         if (!result.isPenalty)
@@ -1159,6 +1158,7 @@ public class GameManager : MonoBehaviour
         {
             result.finalScore = RelicSystem.Instance.ApplyRelicModifiers(result, true, handHolder != null ? handHolder.cards : null);
             RelicSystem.Instance.OnSingleCardPlayed(toPlay.Count);
+            RelicSystem.Instance.OnCardsPlayed(toPlay);
         }
         int scoreBoost = 0;
         if (!result.isPenalty)
