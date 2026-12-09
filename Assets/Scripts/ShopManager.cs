@@ -45,9 +45,11 @@ public class ShopManager : MonoBehaviour
     public float rareChanceModifier = 0f;
     private float _luckyPennyRareChanceBonusThisVisit;
     [Header("Luck")]
-    [Min(0)] [Tooltip("Each Luck point adds +2 percentage points to Poker Chip's win chance (50% base, 95% cap).")]
-    public int luck = 0;
-    public float PokerChipWinChance => Mathf.Clamp(0.5f + Mathf.Max(0, luck) * 0.02f, 0.5f, 0.95f);
+    [Min(0f)] [Tooltip("Each Luck adds +2% to chance-based relics and +1% Rare shop chance.")]
+    public float luck = 0f;
+    public float PokerChipWinChance => GetLuckAdjustedChance(0.5f);
+    public float GetLuckAdjustedChance(float baseChance, float cap = 0.95f) =>
+        Mathf.Clamp(baseChance + Mathf.Max(0f, luck) * 0.02f, 0f, cap);
     public List<string> collectibles   = new List<string>();
     private const string CollectibleSaveKey = "Purgatory.Collectibles.v1";
     public const string SlotMachineCollectible = "collectible_slot_machine";
@@ -151,7 +153,7 @@ public class ShopManager : MonoBehaviour
         clearedEncounterCount++;
         if (RelicSystem.Instance == null ||
             !RelicSystem.Instance.HasRelic(RelicType.CoinFlip)) return;
-        bool won = Random.value < 0.5f;
+        bool won = Random.value < GetLuckAdjustedChance(0.5f);
         if (won) SavedFreeRerolls++;
         Debug.Log(won ? "[Relics] Coin Flip: earned one saved free reroll."
                       : "[Relics] Coin Flip: no free reroll this battle.");
@@ -518,7 +520,7 @@ public class ShopManager : MonoBehaviour
         // Keep the shop's rarity mix stable across stages, with only a
         // gentle late-run increase in Rare offers.
         float rareWeight = Mathf.Clamp(Mathf.Lerp(0.10f, 0.15f, progress)
-            + rareChanceModifier + _luckyPennyRareChanceBonusThisVisit, 0.05f, 0.70f);
+            + rareChanceModifier + _luckyPennyRareChanceBonusThisVisit + Mathf.Max(0f, luck) * 0.01f, 0.05f, 0.70f);
         float commonWeight = Mathf.Min(0.60f, 1f - rareWeight);
         float roll = Random.value;
         RelicRarity target = roll < rareWeight ? RelicRarity.Rare
