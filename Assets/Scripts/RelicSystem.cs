@@ -767,7 +767,7 @@ public class RelicSystem : MonoBehaviour
             "Heads, you get another chance."),
         RelicType.PokerChip => new Relic(type, RelicCategory.RiskChallenge,
             "Poker Chip",
-            "Each offer: 50% chance to double score (including penalties) or set it to 0. +2% per Luck, max 95%.",
+            "50% chance: x2 score or 0. +2% per <color=#45D37A>Luck</color> (max 95%).",
             "Gamblers always quit before hitting it big"),
         RelicType.PieceOfChalk => new Relic(type, RelicCategory.ComboEngine,
             "Piece of Chalk", "+5 Mult with 3 consecutive ranks.",
