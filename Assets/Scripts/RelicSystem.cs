@@ -23,6 +23,7 @@ public enum RelicType
     // New common relics: append only to preserve serialized enum IDs.
     SootRag, DiscardMult, PlasticSpoon, MetalSpoon, GoldenSpoon, CrackedButton, ThreadbareGloves, RationTicket,
     BarbedThimble, TailorsNeedle,
+    CouponStub, LuckyPenny, LooseThread, Scorecard,
 }
 public enum RelicRarity { Common, Uncommon, Rare }
 
@@ -113,9 +114,13 @@ public class RelicSystem : MonoBehaviour
 
     public void OnShopRerolled()
     {
-        if (!HasRelic(RelicType.LoadedDice)) return;
-        LoadedDiceMult += 3f;
-        Debug.Log($"[Relics] Loaded Dice now gives +{LoadedDiceMult:0} Mult.");
+        if (HasRelic(RelicType.LoadedDice))
+        {
+            LoadedDiceMult += 2f;
+            Debug.Log($"[Relics] Loaded Dice now gives +{LoadedDiceMult:0} Mult.");
+        }
+        if (HasRelic(RelicType.LuckyPenny))
+            ShopManager.Instance?.OnLuckyPennyRerolled();
     }
 
     public static RelicRarity GetRarity(RelicType type)
@@ -151,7 +156,11 @@ public class RelicSystem : MonoBehaviour
             case RelicType.MetalSpoon:
             case RelicType.ThreadbareGloves:
             case RelicType.RationTicket:
-            case RelicType.TailorsNeedle: return RelicRarity.Common;
+            case RelicType.TailorsNeedle:
+            case RelicType.CouponStub:
+            case RelicType.LuckyPenny:
+            case RelicType.LooseThread:
+            case RelicType.Scorecard: return RelicRarity.Common;
             case RelicType.GoldenSpoon:
             case RelicType.CrackedButton:
             case RelicType.BarbedThimble: return RelicRarity.Uncommon;
@@ -469,6 +478,8 @@ public class RelicSystem : MonoBehaviour
 
         if (cards != null)
         {
+            if (HasRelic(RelicType.Scorecard) && result.difference >= 1 && result.difference <= 3)
+                result.points += cards.Count(c => c != null) * 2;
             if (HasRelic(RelicType.SootRag))
                 result.points += cards.Sum(c => c != null ? c.decayLevel * 3 : 0);
             if (HasRelic(RelicType.PlasticSpoon)) result.points += 1;
@@ -478,6 +489,8 @@ public class RelicSystem : MonoBehaviour
             int distinctRanks = _ranksPlayedThisBattle
                 .Union(cards.Where(c => c != null).Select(c => c.cardValue)).Distinct().Count();
             if (HasRelic(RelicType.CrackedButton)) addMult += distinctRanks * 2f;
+            if (HasRelic(RelicType.LooseThread) && cards.Where(c => c != null).GroupBy(c => c.cardSuit).Any(g => g.Count() >= 2))
+                addMult += 2f;
         }
         if (HasRelic(RelicType.DiscardMult)) addMult += _discardCountThisBattle * 6f;
         if (consumeOneShotEffects && HasRelic(RelicType.RationTicket) &&
@@ -641,7 +654,7 @@ public class RelicSystem : MonoBehaviour
     public static Relic MakeRelicStatic(RelicType type) => type switch
     {
         RelicType.LoadedDice => new Relic(type, RelicCategory.ScalingMultiplier,
-            "Loaded Dice", " +3 Mult per successful shop reroll while owned, including free rerolls.",
+            "Loaded Dice", "+2 Mult per successful shop reroll while owned, including free rerolls.",
             "Every second chance carries a weight."),
         RelicType.RerollToken => new Relic(type, RelicCategory.RuleChanger,
             "Reroll Token", "One free reroll per shop visit. Unused visit rerolls expire when you leave.",
@@ -764,6 +777,10 @@ public class RelicSystem : MonoBehaviour
         RelicType.PlagueAll        => new Relic(type, RelicCategory.DecayManipulation, "Plague All",        "Decay attacks target all cards."),
         RelicType.BarbedThimble    => new Relic(type, RelicCategory.ScalingMultiplier, "Barbed Thimble",  "+1 Mult per attack blocked this battle. Perfect block: +6 Mult.", "The thorns remember."),
         RelicType.TailorsNeedle    => new Relic(type, RelicCategory.ComboEngine,       "Tailor's Needle",  "+4 Mult if all played cards share a suit.", "A stitch in time."),
+        RelicType.CouponStub       => new Relic(type, RelicCategory.RuleChanger,       "Coupon Stub",      "First paid reroll each shop: -1 gold (min 1).", "One more pull, for less."),
+        RelicType.LuckyPenny       => new Relic(type, RelicCategory.RuleChanger,       "Lucky Penny",      "Each reroll adds +1% Rare relic chance to later rerolls this shop (max +4%).", "Luck likes another try."),
+        RelicType.LooseThread      => new Relic(type, RelicCategory.ComboEngine,       "Loose Thread",     "+2 Mult if 2+ played cards share a suit.", "The pattern is coming apart."),
+        RelicType.Scorecard        => new Relic(type, RelicCategory.ComboEngine,       "Scorecard",        "+2 Points per played card when you win by 1–3.", "Every narrow win counts."),
         _ => new Relic(type, RelicCategory.RuleChanger, "Unknown", "???")
     };
     public string GetSynergyHint(RelicType type)
@@ -803,7 +820,25 @@ public class RelicSystem : MonoBehaviour
             RelicType.HighRoller      => has(RelicType.PairAddict)     ? "Note: Royals are low-pt cards" : "",
             RelicType.AnchorCard      => has(RelicType.ValueLock)      ? "Synergy: Double protection!" : "",
             RelicType.ValueLock       => has(RelicType.AnchorCard)     ? "Synergy: Anchor + Lock!" : "",
-            RelicType.BurntMatch      => has(RelicType.TailorsNeedle)  ? "Synergy: Same-suit Points and Mult" : "",
+            RelicType.BurntMatch      => has(RelicType.TailorsNeedle)  ? "Synergy: Same-suit Points and Mult" :
+                                         has(RelicType.LooseThread)    ? "Synergy: Same-suit Points and Mult" : "",
+            RelicType.LoadedDice      => has(RelicType.CouponStub)     ? "Synergy: Cheaper rerolls still stack Mult" :
+                                         has(RelicType.LuckyPenny)     ? "Synergy: Rerolls stack Mult and Rare odds" : "",
+            RelicType.RerollToken     => has(RelicType.CouponStub)     ? "Synergy: Free rerolls, cheaper paid rerolls" :
+                                         has(RelicType.LuckyPenny)     ? "Synergy: Free rerolls improve Rare odds" : "",
+            RelicType.CoinFlip        => has(RelicType.LuckyPenny)     ? "Synergy: Saved rerolls improve Rare odds" : "",
+            RelicType.CouponStub      => has(RelicType.LoadedDice)     ? "Synergy: Cheaper rerolls still stack Mult" :
+                                         has(RelicType.RerollToken)    ? "Synergy: Free rerolls plus a paid discount" : "",
+            RelicType.LuckyPenny      => has(RelicType.LoadedDice)     ? "Synergy: Rerolls stack Mult and Rare odds" :
+                                         has(RelicType.CoinFlip)       ? "Synergy: Free rerolls improve Rare odds" : "",
+            RelicType.LooseThread     => has(RelicType.TailorsNeedle)  ? "Synergy: Same-suit Mult stacks" :
+                                         has(RelicType.BurntMatch)     ? "Synergy: Suit Points and Mult" : "",
+            RelicType.Scorecard       => has(RelicType.BentRuler)      ? "Synergy: Narrow wins stack xMult and Points" :
+                                         has(RelicType.RationTicket)   ? "Synergy: Narrow wins pay gold and Points" : "",
+            RelicType.BentRuler       => has(RelicType.Scorecard)      ? "Synergy: Narrow wins stack xMult and Points" :
+                                         has(RelicType.RationTicket)   ? "Synergy: Narrow wins pay gold" : "",
+            RelicType.RationTicket    => has(RelicType.Scorecard)      ? "Synergy: Narrow wins pay gold and Points" :
+                                         has(RelicType.BentRuler)      ? "Synergy: Narrow wins stack xMult" : "",
             _ => ""
         };
     }
