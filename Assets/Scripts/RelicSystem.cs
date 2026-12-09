@@ -791,7 +791,7 @@ public class RelicSystem : MonoBehaviour
             "Reroll Token", "One free reroll per shop visit. Expires when you leave.",
             "Present this for another chance."),
         RelicType.CoinFlip => new Relic(type, RelicCategory.RuleChanger,
-            "Coin Flip", "After each battle: 50% chance for a free reroll.",
+            "Coin Flip", "After each battle: 50% chance for a free reroll; +2% per <color=#45D37A>Luck</color>.",
             "Heads, you get another chance."),
         RelicType.FourLeafClover => new Relic(type, RelicCategory.ScalingMultiplier,
             "Four-Leaf Clover", "+4 <color=#45D37A>Luck</color>."),
