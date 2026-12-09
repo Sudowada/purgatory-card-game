@@ -44,7 +44,7 @@ public static class ComboEvaluator
         int   points       = Mathf.Max(minimumBase, Mathf.FloorToInt(rawPoints * decayMult));
  
         // ── Diff uses faceValue NOT cardValue ─────────────────────────────────
-        int faceSum    = played.Sum(c => c.faceValue);
+        int faceSum    = played.Sum(c => RelicSystem.Instance != null ? RelicSystem.Instance.GetEffectiveFaceValue(c) : c.faceValue);
         int difference = faceSum - enemyCardValue;
  
         // ── Tier lookup ───────────────────────────────────────────────────────

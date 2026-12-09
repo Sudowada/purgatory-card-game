@@ -42,7 +42,11 @@ public sealed class StartingGoldCoinInteractable : WorldInteractable
 
         ItemDiscoveryScreen screen = discoveryScreen != null
             ? discoveryScreen : ItemDiscoveryScreen.Instance;
-        if (screen == null || !screen.Show(previewSprite, itemDisplayName, itemDescription, DiscoveryItemCategory.Collectible))
+                DiscoveryItemData itemData = GetComponent<DiscoveryItemData>();
+        bool shown = screen != null && (itemData != null
+            ? itemData.ShowOn(screen)
+            : screen.Show(previewSprite, itemDisplayName, itemDescription, DiscoveryItemCategory.Collectible));
+        if (!shown)
         {
             Debug.LogWarning("[StartingGoldCoin] Assign an active ItemDiscoveryScreen before collecting this coin.", this);
             return;

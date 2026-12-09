@@ -281,7 +281,7 @@ public class GameManager : MonoBehaviour
         int minimumBase = RelicSystem.Instance != null
             ? RelicSystem.Instance.GetMinimumBase() : 0;
         preview = ComboEvaluator.Evaluate(choices, currentEnemyCard, minimumBase, stageNumber);
-        RelicSystem.Instance?.ApplyRelicModifiers(preview, false);
+        RelicSystem.Instance?.ApplyRelicModifiers(preview, false, handHolder != null ? handHolder.cards : null);
         return true;
     }
 
@@ -947,7 +947,7 @@ public class GameManager : MonoBehaviour
             swappedCard.cardValue = originalValue;
         if (RelicSystem.Instance != null)
         {
-            result.finalScore = RelicSystem.Instance.ApplyRelicModifiers(result);
+            result.finalScore = RelicSystem.Instance.ApplyRelicModifiers(result, true, handHolder != null ? handHolder.cards : null);
             RelicSystem.Instance.OnSingleCardPlayed(toPlay.Count);
         }
         int scoreBoost = 0;
@@ -1053,7 +1053,7 @@ public class GameManager : MonoBehaviour
             swappedCard.cardValue = originalValue;
         if (RelicSystem.Instance != null)
         {
-            result.finalScore = RelicSystem.Instance.ApplyRelicModifiers(result);
+            result.finalScore = RelicSystem.Instance.ApplyRelicModifiers(result, true, handHolder != null ? handHolder.cards : null);
             RelicSystem.Instance.OnSingleCardPlayed(toPlay.Count);
         }
         int scoreBoost = 0;

@@ -30,6 +30,7 @@ public class RunStats : MonoBehaviour
 
     public void StartRun()
     {
+        RelicSystem.Instance?.ResetForNewRun();
         RunStartTime        = Time.time;
         TotalScore          = 0;
         RoundsSurvived      = 0;

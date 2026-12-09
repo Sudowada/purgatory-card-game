@@ -31,6 +31,8 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
     [SerializeField] private RectTransform itemVisual;
     [SerializeField] private RectTransform runeGraphic;
     [SerializeField] private GameObject continuePrompt;
+        [SerializeField] private GameObject keepsakeAccentLine;
+    [SerializeField] private GameObject keepsakeAccentDiamond;
     [SerializeField] private FirstPersonController playerController;
 
     [Header("Optional background blur")]
@@ -53,6 +55,24 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
     private Vector3 itemStartScale;
     private Vector3 itemStartPosition;
     private Quaternion itemStartRotation;
+
+    [Header("Item inspection")]
+    [SerializeField] private Transform inspectPivot;
+    [SerializeField, Min(1f)] private float inspectZoom = 1.12f;
+    [SerializeField, Min(0.01f)] private float dragDegreesPerPixel = 0.45f;
+    [SerializeField, Range(5f, 45f)] private float maxInspectPitch = 20f;
+    [SerializeField, Min(0f)] private float inspectReturnDelay = 0.65f;
+    [SerializeField, Min(0.1f)] private float inspectReturnSpeed = 8f;
+
+    private Vector3 inspectStartScale;
+    private Quaternion inspectStartRotation;
+    private bool pointerInspecting;
+    private bool pointerDragged;
+    private float inspectUntil;
+    private float inspectYaw;
+    private float inspectPitch;
+    private Vector2 previousPointerPosition;
+
     private Coroutine revealRoutine;
     private DepthOfField depthOfField;
     private bool depthOfFieldWasActive;
@@ -80,6 +100,8 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
             panelRoot = null;
         }
         if (panelRoot != null) panelRoot.SetActive(false);
+                if (keepsakeAccentLine != null) keepsakeAccentLine.SetActive(false);
+        if (keepsakeAccentDiamond != null) keepsakeAccentDiamond.SetActive(false);
         if (continuePrompt != null) continuePrompt.SetActive(false);
         if (itemVisual != null)
         {
@@ -89,7 +111,7 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
         }
     }
 
-    private void Update()
+        private void Update()
     {
         if (!isOpen) return;
 
@@ -110,12 +132,79 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         bool spacePressed = keyboard != null && keyboard.spaceKey.wasPressedThisFrame;
-        bool clicked = mouse != null && mouse.leftButton.wasPressedThisFrame;
-        if (spacePressed || clicked) Close();
+        if (spacePressed)
+        {
+            Close();
+            return;
+        }
+
+        if (mouse == null)
+        {
+            UpdateInspectionPose();
+            return;
+        }
+
+        Vector2 pointerPosition = mouse.position.ReadValue();
+        bool overItem = itemVisual != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(itemVisual, pointerPosition, null);
+
+        if (mouse.leftButton.wasPressedThisFrame)
+        {
+            if (!overItem)
+            {
+                Close();
+                return;
+            }
+
+            pointerInspecting = true;
+            pointerDragged = false;
+            previousPointerPosition = pointerPosition;
+            inspectUntil = Time.unscaledTime + inspectReturnDelay;
+        }
+
+        if (pointerInspecting && mouse.leftButton.isPressed)
+        {
+            Vector2 pointerDelta = pointerPosition - previousPointerPosition;
+            if (pointerDelta.sqrMagnitude >= 4f) pointerDragged = true;
+
+            if (pointerDragged)
+            {
+                inspectYaw += pointerDelta.x * dragDegreesPerPixel;
+                inspectPitch = Mathf.Clamp(
+                    inspectPitch - pointerDelta.y * dragDegreesPerPixel,
+                    -maxInspectPitch, maxInspectPitch);
+            }
+
+            previousPointerPosition = pointerPosition;
+            inspectUntil = Time.unscaledTime + inspectReturnDelay;
+        }
+
+        if (pointerInspecting && mouse.leftButton.wasReleasedThisFrame)
+        {
+            pointerInspecting = false;
+            inspectUntil = Time.unscaledTime + inspectReturnDelay;
+        }
+
+        UpdateInspectionPose();
+    }
+
+    private void UpdateInspectionPose()
+    {
+        if (inspectPivot == null) return;
+
+        bool remainZoomed = pointerInspecting || Time.unscaledTime < inspectUntil;
+        float blend = 1f - Mathf.Exp(-inspectReturnSpeed * Time.unscaledDeltaTime);
+        Vector3 targetScale = inspectStartScale * (remainZoomed ? inspectZoom : 1f);
+        Quaternion targetRotation = pointerInspecting
+            ? inspectStartRotation * Quaternion.Euler(inspectPitch, inspectYaw, 0f)
+            : inspectStartRotation;
+
+        inspectPivot.localScale = Vector3.Lerp(inspectPivot.localScale, targetScale, blend);
+        inspectPivot.localRotation = Quaternion.Slerp(inspectPivot.localRotation, targetRotation, blend);
     }
 
     /// <summary>Opens the reusable discovery screen. Returns false if not configured or already open.</summary>
-    public bool Show(Sprite sprite, string displayName, string description, DiscoveryItemCategory category)
+    public bool Show(Sprite sprite, string displayName, string description, DiscoveryItemCategory category, GameObject previewModel = null, Vector3 previewRotation = default)
     {
         if (isOpen) return false;
         if (panelRoot == null || panelGroup == null)
@@ -146,15 +235,39 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
             itemImage.enabled = sprite != null;
         }
 
-        if (itemVisual != null)
+                ItemDiscoveryModelViewer modelViewer = GetComponent<ItemDiscoveryModelViewer>();
+        if (previewModel != null)
+        {
+            if (modelViewer == null) modelViewer = gameObject.AddComponent<ItemDiscoveryModelViewer>();
+            modelViewer.Show(previewModel, previewRotation, itemImage);
+        }
+        else if (modelViewer != null)
+        {
+            modelViewer.Hide();
+        }
+
+if (itemVisual != null)
         {
             itemStartScale = itemVisual.localScale;
             itemStartPosition = itemVisual.localPosition;
             itemStartRotation = itemVisual.localRotation;
             itemVisual.localScale = itemStartScale * 0.78f;
         }
+        if (inspectPivot != null)
+        {
+            inspectStartScale = inspectPivot.localScale;
+            inspectStartRotation = inspectPivot.localRotation;
+        }
+        pointerInspecting = false;
+        pointerDragged = false;
+        inspectYaw = 0f;
+        inspectPitch = 0f;
+        inspectUntil = 0f;
+
 
         panelRoot.SetActive(true);
+                if (keepsakeAccentLine != null) keepsakeAccentLine.SetActive(true);
+        if (keepsakeAccentDiamond != null) keepsakeAccentDiamond.SetActive(true);
         if (continuePrompt != null) continuePrompt.SetActive(false);
         panelGroup.alpha = 0f;
         panelGroup.interactable = true;
@@ -194,6 +307,15 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
         if (!isOpen || !canDismiss) return;
         isOpen = false;
         canDismiss = false;
+        pointerInspecting = false;
+        pointerDragged = false;
+        inspectUntil = 0f;
+        if (inspectPivot != null)
+        {
+            inspectPivot.localScale = inspectStartScale;
+            inspectPivot.localRotation = inspectStartRotation;
+        }
+
 
         if (itemVisual != null)
         {
@@ -206,6 +328,8 @@ public sealed class ItemDiscoveryScreen : MonoBehaviour
         panelGroup.interactable = false;
         panelGroup.blocksRaycasts = false;
         panelRoot.SetActive(false);
+                if (keepsakeAccentLine != null) keepsakeAccentLine.SetActive(false);
+        if (keepsakeAccentDiamond != null) keepsakeAccentDiamond.SetActive(false);
 
         if (playerController != null) playerController.enabled = controllerWasEnabled;
         Cursor.lockState = previousCursorLock;

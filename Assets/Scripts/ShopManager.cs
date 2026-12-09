@@ -523,4 +523,6 @@ public class ShopManager : MonoBehaviour
         };
         return baseCost + (stage - 1) * 3;
     }
-}
+    
+
+        }
