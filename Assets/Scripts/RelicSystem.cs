@@ -72,6 +72,7 @@ public class RelicSystem : MonoBehaviour
 
     public void ResetForNewRun()
     {
+        if (ShopManager.Instance != null) ShopManager.Instance.luck = 0f;
         _ledgerBonusMult = 0f;
         _tinCupPaidThisHand = false;
         _discardCountThisBattle = 0;
