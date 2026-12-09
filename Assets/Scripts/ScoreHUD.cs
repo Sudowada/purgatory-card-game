@@ -179,10 +179,9 @@ public class ScoreHUD : MonoBehaviour
             perfectGambleButton.interactable = ownsRelic && manager.CanUsePerfectGamble;
             if (perfectGambleButtonLabel != null)
                 perfectGambleButtonLabel.text = relics != null && relics.CanUsePerfectGamble
-                    ? "PERFECT GAMBLE  �  READY"
-                    : "PERFECT GAMBLE  �  USED THIS ROUND";
+                    ? "PERFECT GAMBLE  ·  READY"
+                    : "PERFECT GAMBLE  ·  USED THIS ROUND";
         }
-
         if (perfectGambleModal != null)
             perfectGambleModal.gameObject.SetActive(manager.PerfectGambleConfirmationOpen);
     }
@@ -191,12 +190,12 @@ public class ScoreHUD : MonoBehaviour
     {
         if (!manager.TryGetLiveScorePreview(out ComboResult result))
         {
-            pointsValue.text = "-";
-            additiveMultValue.text = "-";
-            multiplicativeMultValue.text = "-";
-            tierMultValue.text = "-";
+            pointsValue.text = "—";
+            additiveMultValue.text = "—";
+            multiplicativeMultValue.text = "—";
+            tierMultValue.text = "—";
             tierMultValue.fontSize = 25f;
-            differenceValue.text = "DIFF  -";
+            differenceValue.text = "DIFF  —";
             nextTierHint.text = "STAGE CARDS TO SEE DIFFERENCE TIERS";
             activeTierColor = TierColors[1];
             tierFillTarget = 0f;
@@ -208,7 +207,7 @@ public class ScoreHUD : MonoBehaviour
             pointsValue.text = result.points.ToString("N0");
             additiveMultValue.text = $"+{result.additiveMult:0.##}";
             multiplicativeMultValue.text = $"x{result.multiplicativeMult:0.##}";
-            // Negative difference scores a fixed penalty; x0.25 is not applied.
+            // Negative difference scores a fixed penalty; ×0.25 is not applied.
             tierMultValue.text = result.isPenalty ? "PENALTY" : $"x{result.tierMult:0.##}";
             tierMultValue.fontSize = result.isPenalty ? 18f : 25f;
             differenceValue.text = result.difference >= 0
@@ -381,10 +380,9 @@ public class ScoreHUD : MonoBehaviour
         discardStatus = CreateText("Discard Status", discardTile,
             new Vector2(8f, -6f), new Vector2(388f, 23f), 14f,
             new Color(0.90f, 0.73f, 0.43f));
-
         perfectGambleButton = CreateButton("Perfect Gamble Button", panel,
             new Vector2(18f, -439f), new Vector2(404f, 32f),
-            "PERFECT GAMBLE  �  READY", RequestPerfectGamble);
+            "PERFECT GAMBLE  ·  READY", RequestPerfectGamble);
         perfectGambleButtonLabel = perfectGambleButton.GetComponentInChildren<TextMeshProUGUI>();
         BuildPerfectGambleModal(canvasObject.transform);
     }
@@ -414,7 +412,7 @@ public class ScoreHUD : MonoBehaviour
         TextMeshProUGUI body = CreateCenteredText("Perfect Gamble Warning", box,
             new Vector2(0f, 24f), new Vector2(530f, 100f), 20f,
             new Color(0.88f, 0.86f, 0.80f));
-        body.text = "Replace your entire hand, including decayed and rotten cards?\nYou will draw a fresh hand, but lose every card currently held.\nThis can only be used once per round.";
+        body.text = "Replace your entire hand, including decayed and rotten cards?\\nYou will draw a fresh hand, but lose every card currently held.\\nThis can only be used once per round.";
         body.enableWordWrapping = true;
         CreateCenteredButton("Confirm Perfect Gamble", box, new Vector2(-112f, -94f),
             new Vector2(190f, 48f), "GAMBLE", ConfirmPerfectGamble);
@@ -427,17 +425,14 @@ public class ScoreHUD : MonoBehaviour
     {
         if (GameManager.Instance != null) GameManager.Instance.RequestPerfectGamble();
     }
-
     private void ConfirmPerfectGamble()
     {
         if (GameManager.Instance != null) GameManager.Instance.ConfirmPerfectGamble();
     }
-
     private void CancelPerfectGamble()
     {
         if (GameManager.Instance != null) GameManager.Instance.CancelPerfectGamble();
     }
-
     private static RectTransform CreateCenteredRect(string name, Transform parent,
         Vector2 offset, Vector2 size)
     {
@@ -448,7 +443,6 @@ public class ScoreHUD : MonoBehaviour
         rect.sizeDelta = size;
         return rect;
     }
-
     private static TextMeshProUGUI CreateCenteredText(string name, Transform parent,
         Vector2 offset, Vector2 size, float fontSize, Color color)
     {
@@ -461,21 +455,18 @@ public class ScoreHUD : MonoBehaviour
         label.raycastTarget = false;
         return label;
     }
-
     private static Button CreateButton(string name, Transform parent, Vector2 offset,
         Vector2 size, string label, UnityAction onClick)
     {
         RectTransform rect = CreateRect(name, parent, offset, size);
         return BuildButton(rect, size, label, onClick);
     }
-
     private static Button CreateCenteredButton(string name, Transform parent, Vector2 offset,
         Vector2 size, string label, UnityAction onClick)
     {
         RectTransform rect = CreateCenteredRect(name, parent, offset, size);
         return BuildButton(rect, size, label, onClick);
     }
-
     private static Button BuildButton(RectTransform rect, Vector2 size, string label,
         UnityAction onClick)
     {
@@ -489,8 +480,9 @@ public class ScoreHUD : MonoBehaviour
         colors.pressedColor = new Color(0.12f, 0.11f, 0.10f, 1f);
         colors.disabledColor = new Color(0.16f, 0.16f, 0.16f, 0.7f);
         button.colors = colors;
-        TextMeshProUGUI text = CreateCenteredText(name + " Label", rect,
-            Vector2.zero, size - new Vector2(16f, 8f), 18f, new Color(0.92f, 0.87f, 0.76f));
+        TextMeshProUGUI text = CreateCenteredText(rect.name + " Label", rect,
+            Vector2.zero, size - new Vector2(16f, 8f), 18f,
+            new Color(0.92f, 0.87f, 0.76f));
         text.text = label;
         button.onClick.AddListener(onClick);
         return button;
@@ -535,4 +527,3 @@ public class ScoreHUD : MonoBehaviour
         return label;
     }
 }
-
