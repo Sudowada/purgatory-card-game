@@ -742,6 +742,8 @@ public class RelicSystem : MonoBehaviour
         RelicType.CrackedButton    => new Relic(type, RelicCategory.ScalingMultiplier, "Cracked Button", "+2 Mult per distinct rank played this battle.", "It came loose one by one."),
         RelicType.ThreadbareGloves => new Relic(type, RelicCategory.DecayManipulation, "Threadbare Gloves", "+6 Points to cards in hand after a perfect block.", "The last layer still holds."),
         RelicType.RationTicket     => new Relic(type, RelicCategory.RuleChanger,       "Ration Ticket",     "+1 gold when you win by 1-2.", "A narrow victory still earns a meal."),
+        RelicType.InstantRot       => new Relic(type, RelicCategory.DecayManipulation, "Instant Rot",       "Decay stacks affect face value only after exceeding 50% of the card's face value."),
+        RelicType.PlagueAll        => new Relic(type, RelicCategory.DecayManipulation, "Plague All",        "Decay attacks target all cards."),
         _ => new Relic(type, RelicCategory.RuleChanger, "Unknown", "???")
     };
     public string GetSynergyHint(RelicType type)
