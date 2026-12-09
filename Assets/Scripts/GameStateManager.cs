@@ -13,6 +13,7 @@ public class GameStateManager : MonoBehaviour
     public static GameStateManager Instance { get; private set; }
 
     public GameState CurrentState { get; private set; }
+    public bool IsCameraTransitioning { get; private set; }
 
     public event System.Action<GameState> OnStateChanged;
 
@@ -131,10 +132,12 @@ public class GameStateManager : MonoBehaviour
         if (cameraMoveRoutine != null)
             StopCoroutine(cameraMoveRoutine);
 
+        IsCameraTransitioning = false;
         if (isCardGame)
         {
             if (playerCamera != null && cardTableViewPoint != null)
             {
+                IsCameraTransitioning = !instant;
                 cameraMoveRoutine = StartCoroutine(MoveCameraToWorldPoint(
                     cardTableViewPoint.position,
                     cardTableViewPoint.rotation,
@@ -146,6 +149,7 @@ public class GameStateManager : MonoBehaviour
         {
             if (playerCamera != null)
             {
+                IsCameraTransitioning = !instant;
                 cameraMoveRoutine = StartCoroutine(MoveCameraToLocalPoint(
                     explorationCameraLocalPosition,
                     explorationCameraLocalRotation,
@@ -177,6 +181,7 @@ public class GameStateManager : MonoBehaviour
         {
             playerCamera.position = targetPosition;
             playerCamera.rotation = targetRotation;
+            IsCameraTransitioning = false;
             yield break;
         }
 
@@ -200,6 +205,7 @@ public class GameStateManager : MonoBehaviour
 
         playerCamera.position = targetPosition;
         playerCamera.rotation = targetRotation;
+        IsCameraTransitioning = false;
     }
 
     private IEnumerator MoveCameraToLocalPoint(Vector3 targetLocalPosition, Quaternion targetLocalRotation, bool instant)
@@ -208,6 +214,7 @@ public class GameStateManager : MonoBehaviour
         {
             playerCamera.localPosition = targetLocalPosition;
             playerCamera.localRotation = targetLocalRotation;
+            IsCameraTransitioning = false;
             yield break;
         }
 
@@ -231,5 +238,6 @@ public class GameStateManager : MonoBehaviour
 
         playerCamera.localPosition = targetLocalPosition;
         playerCamera.localRotation = targetLocalRotation;
+        IsCameraTransitioning = false;
     }
 }
