@@ -146,7 +146,7 @@ public class RelicSystem : MonoBehaviour
             RelicType.BentRuler => $"Current: x{1f + earned:0.00} Mult",
             RelicType.BrokenVase => $"Current: +{earned:0.##} Mult",
             RelicType.TinySeesaw => $"Current: x{_tinySeesawCurrentMultiplier:0.00} Mult",
-            RelicType.Horseshoe => $"Current: +{(ShopManager.Instance != null ? ShopManager.Instance.luck * 6f : 0f):0.##} Mult",
+            RelicType.Horseshoe => $"Current: +{(ShopManager.Instance != null ? ShopManager.Instance.luck * 10f : 0f):0.##} Mult",
             RelicType.LoneWolf => $"Current: +{earned:0.##} Mult",
             RelicType.GrindCore => $"Current: +{earned:0.##} Mult",
             RelicType.HighValueInvest => $"Current: +{earned:0.##} Mult",
@@ -676,7 +676,7 @@ public class RelicSystem : MonoBehaviour
         }
         if (HasRelic(RelicType.BarbedThimble)) addMult += _barbedThimbleMultThisBattle;
         if (HasRelic(RelicType.Horseshoe) && ShopManager.Instance != null)
-            addMult += ShopManager.Instance.luck * 6f;
+            addMult += ShopManager.Instance.luck * 10f;
         // Turn Investor: dynamic +Mult from gold HELD, not spent or earned
         // lifetime gold. Uncapped, recalculated for both preview and scoring.
         if (HasRelic(RelicType.TurnInvestor) && ShopManager.Instance != null)
@@ -799,7 +799,7 @@ public class RelicSystem : MonoBehaviour
         RelicType.RabbitsFoot => new Relic(type, RelicCategory.ScalingMultiplier,
             "Rabbit’s Foot", "+0.1 <color=#45D37A>Luck</color> per Club played."),
         RelicType.Horseshoe => new Relic(type, RelicCategory.ScalingMultiplier,
-            "Horseshoe", "+6 Mult per <color=#45D37A>Luck</color>."),
+            "Horseshoe", "+10 Mult per <color=#45D37A>Luck</color>."),
         RelicType.PaintBottle => new Relic(type, RelicCategory.RiskChallenge,
             "Paint Bottle", "1 in 50 chance to paint a played card; +2% per <color=#45D37A>Luck</color>."),
         RelicType.PokerChip => new Relic(type, RelicCategory.RiskChallenge,
