@@ -372,6 +372,8 @@ public class RelicSystem : MonoBehaviour
         if (type == RelicType.CardCycler) { _cardsDrawnWithCycler = 0; RefreshCardCyclerDescription(); }
         if (type == RelicType.SmallMult) _crackedAbacusCurrentMult = 0;
         if (type == RelicType.EggTimer) { _eggTimerRoundsRemaining = 0; _eggTimerJustAdded = false; }
+        if (type == RelicType.FourLeafClover && ShopManager.Instance != null)
+            ShopManager.Instance.luck = Mathf.Max(0f, ShopManager.Instance.luck - 4f);
         if (type == RelicType.BurningMatch) { _burningMatchCurrentMult = 0; _burningMatchJustAdded = false; }
         ShopManager.Instance?.OnEconomyRelicRemoved(type);
         if (earnedMult.TryGetValue(type, out float earned))
@@ -427,6 +429,8 @@ public class RelicSystem : MonoBehaviour
         if (type == RelicType.TacticalDelay)
             _tacticalBonusNextHand = false; // first played hand is the half-Points hand
         if (type == RelicType.EggTimer) { _eggTimerRoundsRemaining = 5; _eggTimerJustAdded = true; }
+        if (type == RelicType.FourLeafClover && ShopManager.Instance != null)
+            ShopManager.Instance.luck += 4f;
         if (type == RelicType.BurningMatch) { _burningMatchCurrentMult = 20; _burningMatchJustAdded = true; }
         if (type == RelicType.SmallMult) RollCrackedAbacus();
         if (type == RelicType.CardCycler) RefreshCardCyclerDescription();
