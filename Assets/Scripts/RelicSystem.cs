@@ -26,6 +26,7 @@ public enum RelicType
     CouponStub, LuckyPenny, LooseThread, Scorecard, PennyJar, InterestSlip,
     BrokenVase, PunchedTicket, TinySeesaw, BarbedWire, BrokenGlasses,
     FourLeafClover, RabbitsFoot, Horseshoe, PaintBottle,
+    RoyalEcho, RaisedKnuckle, Reliquary, EggTimer, CrushedCan, CommonCoffer, Pacifier, BurningMatch,
 }
 public enum RelicRarity { Common, Uncommon, Rare }
 
@@ -65,6 +66,10 @@ public class RelicSystem : MonoBehaviour
     private int _cardsDrawnWithCycler;
     private int _crackedAbacusCurrentMult;
     private float _tinySeesawCurrentMultiplier = 1f;
+    private int _eggTimerRoundsRemaining;
+    private bool _eggTimerJustAdded;
+    private int _burningMatchCurrentMult;
+    private bool _burningMatchJustAdded;
     private readonly HashSet<int> _ranksPlayedThisBattle = new HashSet<int>();
     private readonly Dictionary<(int value, string suit), int> _threadbarePointBonus =
         new Dictionary<(int value, string suit), int>();
@@ -88,6 +93,37 @@ public class RelicSystem : MonoBehaviour
     {
         _tinCupPaidThisHand = false;
         if (HasRelic(RelicType.SmallMult)) RollCrackedAbacus();
+    }
+
+    public void OnRoundStarted()
+    {
+        if (HasRelic(RelicType.EggTimer))
+        {
+            if (_eggTimerJustAdded) _eggTimerJustAdded = false;
+            else if (--_eggTimerRoundsRemaining <= 0) HatchEggTimer();
+        }
+        if (HasRelic(RelicType.BurningMatch))
+        {
+            if (_burningMatchJustAdded) _burningMatchJustAdded = false;
+            else _burningMatchCurrentMult = Mathf.Max(0, _burningMatchCurrentMult - 4);
+        }
+        if (HasRelic(RelicType.CommonCoffer)) AddRandomRelicOfRarity(RelicRarity.Common);
+    }
+
+    private bool AddRandomRelicOfRarity(RelicRarity rarity)
+    {
+        if (activeRelics.Count >= relicCapacity) return false;
+        var candidates = System.Enum.GetValues(typeof(RelicType)).Cast<RelicType>()
+            .Where(t => !HasRelic(t) && GetRarity(t) == rarity).ToList();
+        if (candidates.Count == 0) return false;
+        AddRelic(candidates[Random.Range(0, candidates.Count)]);
+        return true;
+    }
+
+    private void HatchEggTimer()
+    {
+        RemoveRelic(RelicType.EggTimer);
+        AddRandomRelicOfRarity(RelicRarity.Rare);
     }
 
     private void RollCrackedAbacus()
@@ -117,6 +153,8 @@ public class RelicSystem : MonoBehaviour
         string description = HasRelic(relic.type)
             ? MakeRelicStatic(relic.type).description
             : relic.description;
+        if (relic.type == RelicType.EggTimer)
+            description += $" Hatches in {_eggTimerRoundsRemaining} rounds.";
         string current = GetCurrentMultiplier(relic.type);
         string color = relic.type == RelicType.Horseshoe ? "#45D37A" : "#FF3333";
         return string.IsNullOrEmpty(current)
@@ -147,6 +185,8 @@ public class RelicSystem : MonoBehaviour
             RelicType.BrokenVase => $"Current: +{earned:0.##} Mult",
             RelicType.TinySeesaw => $"Current: x{_tinySeesawCurrentMultiplier:0.00} Mult",
             RelicType.Horseshoe => $"Current: +{(ShopManager.Instance != null ? ShopManager.Instance.luck * 10f : 0f):0.##} Mult",
+            RelicType.Reliquary => $"Current: +{activeRelics.Count * 3} Mult",
+            RelicType.BurningMatch => $"Current: +{_burningMatchCurrentMult} Mult",
             RelicType.LoneWolf => $"Current: +{earned:0.##} Mult",
             RelicType.GrindCore => $"Current: +{earned:0.##} Mult",
             RelicType.HighValueInvest => $"Current: +{earned:0.##} Mult",
@@ -233,7 +273,15 @@ public class RelicSystem : MonoBehaviour
             case RelicType.InterestSlip:
             case RelicType.PunchedTicket: return RelicRarity.Common;
             case RelicType.BrokenGlasses:
-            case RelicType.Horseshoe: return RelicRarity.Uncommon;
+            case RelicType.Horseshoe:
+            case RelicType.RaisedKnuckle:
+            case RelicType.Reliquary:
+            case RelicType.EggTimer:
+            case RelicType.CommonCoffer: return RelicRarity.Uncommon;
+            case RelicType.RoyalEcho:
+            case RelicType.BurningMatch: return RelicRarity.Common;
+            case RelicType.CrushedCan:
+            case RelicType.Pacifier: return RelicRarity.Rare;
             case RelicType.FourLeafClover:
             case RelicType.RabbitsFoot: return RelicRarity.Common;
             case RelicType.PaintBottle: return RelicRarity.Rare;
@@ -323,6 +371,8 @@ public class RelicSystem : MonoBehaviour
         if (type == RelicType.LoadedDice) LoadedDiceMult = 0f;
         if (type == RelicType.CardCycler) { _cardsDrawnWithCycler = 0; RefreshCardCyclerDescription(); }
         if (type == RelicType.SmallMult) _crackedAbacusCurrentMult = 0;
+        if (type == RelicType.EggTimer) { _eggTimerRoundsRemaining = 0; _eggTimerJustAdded = false; }
+        if (type == RelicType.BurningMatch) { _burningMatchCurrentMult = 0; _burningMatchJustAdded = false; }
         ShopManager.Instance?.OnEconomyRelicRemoved(type);
         if (earnedMult.TryGetValue(type, out float earned))
         { persistentMult = Mathf.Max(1f, persistentMult - earned); earnedMult.Remove(type); }
@@ -376,6 +426,8 @@ public class RelicSystem : MonoBehaviour
             GainMult(RelicType.BentRuler, 0.1f); // starts at x1.1 Mult
         if (type == RelicType.TacticalDelay)
             _tacticalBonusNextHand = false; // first played hand is the half-Points hand
+        if (type == RelicType.EggTimer) { _eggTimerRoundsRemaining = 5; _eggTimerJustAdded = true; }
+        if (type == RelicType.BurningMatch) { _burningMatchCurrentMult = 20; _burningMatchJustAdded = true; }
         if (type == RelicType.SmallMult) RollCrackedAbacus();
         if (type == RelicType.CardCycler) RefreshCardCyclerDescription();
     }
@@ -505,11 +557,20 @@ public class RelicSystem : MonoBehaviour
             val += 5;
         return val;
     }
-    public int GetEffectiveFaceValue(Card card)
+    public int GetEffectiveFaceValue(Card card, List<Card> heldCards = null, List<Card> playedCards = null)
     {
         if (card == null) return 0;
-        int value = card.faceValue - (HasRelic(RelicType.BrokenGlasses) ? 1 : 0);
+        int value = card.faceValue - (HasRelic(RelicType.BrokenGlasses) ? 1 : 0)
+            - (HasRelic(RelicType.CrushedCan) ? 2 : 0);
         if (HasRelic(RelicType.FinalImpression) && card.isDecayed) value += 20;
+        if (HasRelic(RelicType.RoyalEcho) && card.cardValue >= 11 && heldCards != null)
+        {
+            var unplayed = heldCards.Where(c => c != null && (playedCards == null || !playedCards.Contains(c))).ToList();
+            if (unplayed.Count > 0)
+                value += unplayed.Min(c => Mathf.Max(0, c.faceValue
+                    - (HasRelic(RelicType.BrokenGlasses) ? 1 : 0)
+                    - (HasRelic(RelicType.CrushedCan) ? 2 : 0)));
+        }
         return Mathf.Max(0, value);
     }
     public int OnCardFullyRotted(Card card)
@@ -625,6 +686,10 @@ public class RelicSystem : MonoBehaviour
             result.difference >= 1 && result.difference <= 2)
             ShopManager.Instance?.AddGold(1);
 
+        if (HasRelic(RelicType.CrushedCan) && heldCards != null)
+            result.points += heldCards.Where(c => c != null && (cards == null || !cards.Contains(c)))
+                .Sum(c => c.PointValue);
+
         if (cards != null && cards.Count > 0 && HasRelic(RelicType.BramsForceps))
             result.points += Mathf.Max(0, cards[0].PointValue); // first staged card scores twice
 
@@ -675,6 +740,15 @@ public class RelicSystem : MonoBehaviour
 
         }
         if (HasRelic(RelicType.BarbedThimble)) addMult += _barbedThimbleMultThisBattle;
+        if (HasRelic(RelicType.RaisedKnuckle) && heldCards != null)
+        {
+            var unplayed = heldCards.Where(c => c != null && (cards == null || !cards.Contains(c))).ToList();
+            if (unplayed.Count > 0)
+                addMult += 2f * unplayed.Min(c => GetEffectiveFaceValue(c));
+        }
+        if (HasRelic(RelicType.Reliquary)) addMult += activeRelics.Count * 3f;
+        if (HasRelic(RelicType.BurningMatch)) addMult += _burningMatchCurrentMult;
+        if (HasRelic(RelicType.EggTimer)) addMult -= 10f;
         if (HasRelic(RelicType.Horseshoe) && ShopManager.Instance != null)
             addMult += ShopManager.Instance.luck * 10f;
         // Turn Investor: dynamic +Mult from gold HELD, not spent or earned
@@ -701,6 +775,7 @@ public class RelicSystem : MonoBehaviour
             mulMult *= 2f;
         if (HasRelic(RelicType.BarbedWire))
             mulMult *= 3f;
+        if (HasRelic(RelicType.Pacifier)) result.tierMult *= 1.5f;
         // ── RotAlchemist: each decay stack adds +1 additive Mult ─────────────
         if (HasRelic(RelicType.RotAlchemist) && cards != null)
             addMult += cards.Sum(c => c != null ? c.decayLevel : 0);
@@ -780,6 +855,7 @@ public class RelicSystem : MonoBehaviour
     {
         int modified = baseVal;
         if (HasRelic(RelicType.BarbedWire)) modified += 20;
+        if (HasRelic(RelicType.Pacifier)) modified = Mathf.Max(0, modified - 5);
         if (HasRelic(RelicType.GlassCannon)) modified *= 2;
         return modified;
     }
@@ -802,6 +878,22 @@ public class RelicSystem : MonoBehaviour
             "Horseshoe", "+10 Mult per <color=#45D37A>Luck</color>."),
         RelicType.PaintBottle => new Relic(type, RelicCategory.RiskChallenge,
             "Paint Bottle", "1 in 50 chance to paint a played card; +2% per <color=#45D37A>Luck</color>."),
+        RelicType.RoyalEcho => new Relic(type, RelicCategory.CardManipulation,
+            "Royal Echo", "Face cards gain your lowest held face value."),
+        RelicType.RaisedKnuckle => new Relic(type, RelicCategory.ScalingMultiplier,
+            "Raised Knuckle", "2× lowest held face value as Mult."),
+        RelicType.Reliquary => new Relic(type, RelicCategory.ScalingMultiplier,
+            "Reliquary", "+3 Mult per relic owned."),
+        RelicType.EggTimer => new Relic(type, RelicCategory.RiskChallenge,
+            "Egg Timer", "−10 Mult; hatches into a Rare relic."),
+        RelicType.CrushedCan => new Relic(type, RelicCategory.RiskChallenge,
+            "Crushed Can", "Held cards score; all cards −2 face value."),
+        RelicType.CommonCoffer => new Relic(type, RelicCategory.CardManipulation,
+            "Common Coffer", "Start each round: random Common relic if room."),
+        RelicType.Pacifier => new Relic(type, RelicCategory.RiskChallenge,
+            "Pacifier", "Enemy −5 face value; x1.5 Diff Mult."),
+        RelicType.BurningMatch => new Relic(type, RelicCategory.ScalingMultiplier,
+            "Burning Match", "+20 Mult; −4 per round."),
         RelicType.PokerChip => new Relic(type, RelicCategory.RiskChallenge,
             "Poker Chip",
             "50% chance: x2 score or 0. +2% per <color=#45D37A>Luck</color> (max 95%).",
