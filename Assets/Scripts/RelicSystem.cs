@@ -26,9 +26,9 @@ public enum RelicType
     CouponStub, LuckyPenny, LooseThread, Scorecard, PennyJar, InterestSlip,
     BrokenVase, PunchedTicket, TinySeesaw, BarbedWire, BrokenGlasses,
     FourLeafClover, RabbitsFoot, Horseshoe, PaintBottle,
-    RoyalEcho, RaisedKnuckle, Reliquary, EggTimer, CrushedCan, CommonCoffer, Pacifier, BurningMatch,
+    RoyalEcho, RaisedKnuckle, Reliquary, EggTimer, CrushedCan, CommonCoffer, Pacifier, BurningMatch, GoldenEgg, WaxSeal, WornBookmark, GoldPocketwatch, BramsPhoto, Snowball, BrokenWatch, FineChina, Battery,
 }
-public enum RelicRarity { Common, Uncommon, Rare }
+public enum RelicRarity { Common, Uncommon, Rare, Legendary }
 
 [System.Serializable]
 public class Relic
@@ -70,6 +70,17 @@ public class RelicSystem : MonoBehaviour
     private bool _eggTimerJustAdded;
     private int _burningMatchCurrentMult;
     private bool _burningMatchJustAdded;
+    private int _goldenEggRoundsRemaining;
+    private bool _goldenEggJustAdded;
+    private int _snowballPairStreak;
+    private bool _batteryPending;
+    private bool _batteryUsedThisBattle;
+    private int _batteryStoredPoints;
+    private float _batteryStoredMult;
+    private RelicType? _lastSoldRelicType;
+    private RelicType? _wornBookmarkCopy;
+    private readonly Dictionary<(int value, string suit), int> _permanentPointBonus = new();
+    private readonly Dictionary<(int value, string suit), int> _brokenWatchPlays = new();
     private readonly HashSet<int> _ranksPlayedThisBattle = new HashSet<int>();
     private readonly Dictionary<(int value, string suit), int> _threadbarePointBonus =
         new Dictionary<(int value, string suit), int>();
@@ -87,6 +98,10 @@ public class RelicSystem : MonoBehaviour
         RefreshCardCyclerDescription();
         _ranksPlayedThisBattle.Clear();
         _threadbarePointBonus.Clear();
+        _permanentPointBonus.Clear();
+        _brokenWatchPlays.Clear();
+        _lastSoldRelicType = null;
+        _wornBookmarkCopy = null;
     }
 
     public void OnNewHand()
@@ -95,8 +110,9 @@ public class RelicSystem : MonoBehaviour
         if (HasRelic(RelicType.SmallMult)) RollCrackedAbacus();
     }
 
-    public void OnRoundStarted()
+    public void OnRoundStarted(int roundNumber)
     {
+        OnRoundStart(roundNumber);
         if (HasRelic(RelicType.EggTimer))
         {
             if (_eggTimerJustAdded) _eggTimerJustAdded = false;
@@ -106,6 +122,11 @@ public class RelicSystem : MonoBehaviour
         {
             if (_burningMatchJustAdded) _burningMatchJustAdded = false;
             else _burningMatchCurrentMult = Mathf.Max(0, _burningMatchCurrentMult - 4);
+        }
+        if (HasRelic(RelicType.GoldenEgg))
+        {
+            if (_goldenEggJustAdded) _goldenEggJustAdded = false;
+            else if (--_goldenEggRoundsRemaining <= 0) HatchGoldenEgg();
         }
         if (HasRelic(RelicType.CommonCoffer)) AddRandomRelicOfRarity(RelicRarity.Common);
     }
@@ -124,6 +145,12 @@ public class RelicSystem : MonoBehaviour
     {
         RemoveRelic(RelicType.EggTimer);
         AddRandomRelicOfRarity(RelicRarity.Rare);
+    }
+
+    private void HatchGoldenEgg()
+    {
+        RemoveRelic(RelicType.GoldenEgg);
+        AddRandomRelicOfRarity(RelicRarity.Legendary);
     }
 
     private void RollCrackedAbacus()
@@ -155,6 +182,10 @@ public class RelicSystem : MonoBehaviour
             : relic.description;
         if (relic.type == RelicType.EggTimer)
             description += $" Hatches in {_eggTimerRoundsRemaining} rounds.";
+        if (relic.type == RelicType.GoldenEgg)
+            description += $" Hatches in {_goldenEggRoundsRemaining} rounds.";
+        if (relic.type == RelicType.WornBookmark && _wornBookmarkCopy.HasValue)
+            description += $" Copies {MakeRelicStatic(_wornBookmarkCopy.Value).displayName}.";
         string current = GetCurrentMultiplier(relic.type);
         string color = relic.type == RelicType.Horseshoe ? "#45D37A" : "#FF3333";
         return string.IsNullOrEmpty(current)
@@ -187,6 +218,7 @@ public class RelicSystem : MonoBehaviour
             RelicType.Horseshoe => $"Current: +{(ShopManager.Instance != null ? ShopManager.Instance.luck * 10f : 0f):0.##} Mult",
             RelicType.Reliquary => $"Current: +{activeRelics.Count * 3} Mult",
             RelicType.BurningMatch => $"Current: +{_burningMatchCurrentMult} Mult",
+            RelicType.Reliquary => $"Current: +{activeRelics.Count * 3} Mult",
             RelicType.LoneWolf => $"Current: +{earned:0.##} Mult",
             RelicType.GrindCore => $"Current: +{earned:0.##} Mult",
             RelicType.HighValueInvest => $"Current: +{earned:0.##} Mult",
@@ -281,7 +313,16 @@ public class RelicSystem : MonoBehaviour
             case RelicType.RoyalEcho:
             case RelicType.BurningMatch: return RelicRarity.Common;
             case RelicType.CrushedCan:
-            case RelicType.Pacifier: return RelicRarity.Rare;
+            case RelicType.Pacifier:
+            case RelicType.GoldenEgg:
+            case RelicType.GoldPocketwatch:
+            case RelicType.Battery: return RelicRarity.Rare;
+            case RelicType.WornBookmark: return RelicRarity.Legendary;
+            case RelicType.WaxSeal:
+            case RelicType.Snowball:
+            case RelicType.FineChina: return RelicRarity.Common;
+            case RelicType.BramsPhoto:
+            case RelicType.BrokenWatch: return RelicRarity.Uncommon;
             case RelicType.FourLeafClover:
             case RelicType.RabbitsFoot: return RelicRarity.Common;
             case RelicType.PaintBottle: return RelicRarity.Rare;
@@ -372,6 +413,14 @@ public class RelicSystem : MonoBehaviour
         if (type == RelicType.CardCycler) { _cardsDrawnWithCycler = 0; RefreshCardCyclerDescription(); }
         if (type == RelicType.SmallMult) _crackedAbacusCurrentMult = 0;
         if (type == RelicType.EggTimer) { _eggTimerRoundsRemaining = 0; _eggTimerJustAdded = false; }
+        if (type == RelicType.GoldenEgg) { _goldenEggRoundsRemaining = 0; _goldenEggJustAdded = false; }
+        if (type == RelicType.Battery) { _batteryPending = false; _batteryUsedThisBattle = false; _batteryStoredPoints = 0; _batteryStoredMult = 0f; }
+        if (type == RelicType.WornBookmark && _wornBookmarkCopy.HasValue)
+        {
+            RelicType copy = _wornBookmarkCopy.Value;
+            _wornBookmarkCopy = null;
+            RemoveRelic(copy);
+        }
         if (type == RelicType.FourLeafClover && ShopManager.Instance != null)
             ShopManager.Instance.luck = Mathf.Max(0f, ShopManager.Instance.luck - 4f);
         if (type == RelicType.BurningMatch) { _burningMatchCurrentMult = 0; _burningMatchJustAdded = false; }
@@ -385,7 +434,41 @@ public class RelicSystem : MonoBehaviour
         if (type == RelicType.GoldenCard) { goldenCardIndex = -1; _goldenCardInPlay = false; }
         Recalculate();
     }
-    public bool HasRelic(RelicType type) => activeRelics.Exists(r => r.type == type);
+    public bool HasRelic(RelicType type)
+    {
+        if (activeRelics.Exists(r => r.type == type)) return true;
+        return type != RelicType.WornBookmark && _wornBookmarkCopy == type
+            && activeRelics.Exists(r => r.type == RelicType.WornBookmark);
+    }
+
+    public void OnRelicSold(RelicType type)
+    {
+        _lastSoldRelicType = type;
+        if (!activeRelics.Exists(r => r.type == RelicType.WornBookmark) || type == RelicType.WornBookmark)
+            return;
+        if (_wornBookmarkCopy.HasValue)
+        {
+            RelicType previous = _wornBookmarkCopy.Value;
+            _wornBookmarkCopy = null;
+            RemoveRelic(previous);
+        }
+        _wornBookmarkCopy = type;
+        OnRelicAdded(type);
+        Recalculate();
+    }
+
+    public int GetPermanentPointBonus(int value, string suit) =>
+        _permanentPointBonus.TryGetValue((value, suit), out int bonus) ? bonus : 0;
+
+    public void OnCardsCommittedForScoring(List<Card> cards)
+    {
+        if (!HasRelic(RelicType.BrokenWatch) || cards == null) return;
+        foreach (Card card in cards.Where(c => c != null))
+        {
+            var key = (card.cardValue, card.cardSuit);
+            _brokenWatchPlays[key] = (_brokenWatchPlays.TryGetValue(key, out int old) ? old : 0) + 1;
+        }
+    }
 
     /// <summary>
     /// Add points only; never alter face value, identity, combos, or difference.
@@ -410,12 +493,12 @@ public class RelicSystem : MonoBehaviour
     {
         if (rank < 1 || rank > 13) return 0;
         int bonus = 0;
-        if ((rank & 1) == 1 && HasRelic(RelicType.OddEtchings)) bonus += 4;
-        if ((rank & 1) == 0 && HasRelic(RelicType.EvenEtchings)) bonus += 4;
-        if (rank >= 11 && HasRelic(RelicType.RoyalCourt)) bonus += 8;
-        if (rank >= 2 && rank <= 4 && HasRelic(RelicType.SmallChange)) bonus += 6;
-        if (rank == 1 && HasRelic(RelicType.AceInTheHole)) bonus += 20;
-        if (HasRelic(RelicType.BrokenGlasses)) bonus += 10;
+        if ((rank & 1) == 1 && HasRelic(RelicType.OddEtchings)) bonus += 10;
+        if ((rank & 1) == 0 && HasRelic(RelicType.EvenEtchings)) bonus += 10;
+        if (rank >= 11 && HasRelic(RelicType.RoyalCourt)) bonus += 15;
+        if (rank >= 2 && rank <= 4 && HasRelic(RelicType.SmallChange)) bonus += 10;
+        if (rank == 1 && HasRelic(RelicType.AceInTheHole)) bonus += 30;
+        if (HasRelic(RelicType.BrokenGlasses)) bonus += 20;
         return bonus;
     }
 
@@ -429,6 +512,12 @@ public class RelicSystem : MonoBehaviour
         if (type == RelicType.TacticalDelay)
             _tacticalBonusNextHand = false; // first played hand is the half-Points hand
         if (type == RelicType.EggTimer) { _eggTimerRoundsRemaining = 5; _eggTimerJustAdded = true; }
+        if (type == RelicType.GoldenEgg) { _goldenEggRoundsRemaining = 3; _goldenEggJustAdded = true; }
+        if (type == RelicType.WornBookmark && _lastSoldRelicType.HasValue && _lastSoldRelicType.Value != RelicType.WornBookmark)
+        {
+            _wornBookmarkCopy = _lastSoldRelicType.Value;
+            OnRelicAdded(_wornBookmarkCopy.Value);
+        }
         if (type == RelicType.FourLeafClover && ShopManager.Instance != null)
             ShopManager.Instance.luck += 4f;
         if (type == RelicType.BurningMatch) { _burningMatchCurrentMult = 20; _burningMatchJustAdded = true; }
@@ -471,6 +560,11 @@ public class RelicSystem : MonoBehaviour
     }
     public void OnRoundStart(int roundNumber)
     {
+        _snowballPairStreak = 0;
+        _batteryPending = false;
+        _batteryUsedThisBattle = false;
+        _batteryStoredPoints = 0;
+        _batteryStoredMult = 0f;
         _discardCountThisBattle = 0;
         _barbedThimbleMultThisBattle = 0f;
         _ranksPlayedThisBattle.Clear();
@@ -898,6 +992,24 @@ public class RelicSystem : MonoBehaviour
             "Pacifier", "Enemy −5 face value; x1.5 Diff Mult."),
         RelicType.BurningMatch => new Relic(type, RelicCategory.ScalingMultiplier,
             "Burning Match", "+20 Mult; −4 per round."),
+        RelicType.GoldenEgg => new Relic(type, RelicCategory.RiskChallenge,
+            "Golden Egg", "−100 Mult; hatches into a Legendary relic."),
+        RelicType.WaxSeal => new Relic(type, RelicCategory.ComboEngine,
+            "Wax Seal", "Lowest card played: +30 Points."),
+        RelicType.WornBookmark => new Relic(type, RelicCategory.CardManipulation,
+            "Worn Bookmark", "Copies your last sold relic."),
+        RelicType.GoldPocketwatch => new Relic(type, RelicCategory.CardManipulation,
+            "Gold Pocketwatch", "Once per battle: replay your last hand; discard 3 cards."),
+        RelicType.BramsPhoto => new Relic(type, RelicCategory.ComboEngine,
+            "Bram’s Photo", "+60 Points with a King and Queen."),
+        RelicType.Snowball => new Relic(type, RelicCategory.ScalingMultiplier,
+            "Snowball", "+40 Points per consecutive hand with a Pair."),
+        RelicType.BrokenWatch => new Relic(type, RelicCategory.ScalingMultiplier,
+            "Broken Watch", "+10 Points per time each card is played this run."),
+        RelicType.FineChina => new Relic(type, RelicCategory.ComboEngine,
+            "Fine China", "+40 Points per Queen played."),
+        RelicType.Battery => new Relic(type, RelicCategory.CardManipulation,
+            "Battery", "Once per battle: bank a hand’s Points and Mult for the next hand."),
         RelicType.PokerChip => new Relic(type, RelicCategory.RiskChallenge,
             "Poker Chip",
             "50% chance: x2 score or 0. +2% per <color=#45D37A>Luck</color> (max 95%).",
