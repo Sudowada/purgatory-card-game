@@ -40,8 +40,6 @@ public static class ComboEvaluator
  
         // ── Points = sum of PointValues with decay mult ───────────────────────
         int   rawPoints    = played.Sum(c => c.PointValue);
-        if (heldCards != null && RelicSystem.Instance != null && RelicSystem.Instance.HasRelic(RelicType.CrushedCan))
-            rawPoints += heldCards.Where(c => c != null && !played.Contains(c)).Sum(c => c.PointValue);
         int   decayedCount = played.Count(c => c.isDecayed);
         float decayMult    = decayedCount > 0 ? Mathf.Pow(0.75f, decayedCount) : 1f;
         int   points       = Mathf.Max(minimumBase, Mathf.FloorToInt(rawPoints * decayMult));
