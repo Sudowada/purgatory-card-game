@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
 using DG.Tweening;
@@ -148,8 +147,6 @@ public class GameManager : MonoBehaviour
         if (stateManager != null &&
             (!hasObservedCardState || lastObservedCardState != stateManager.CurrentState))
             HandleCardGameStateChanged(stateManager.CurrentState);
-        if (Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame)
-            RequestGoldPocketwatch();
     }
     private bool IsSeated => GameStateManager.Instance == null ||
         GameStateManager.Instance.CurrentState == GameState.CardGame;
