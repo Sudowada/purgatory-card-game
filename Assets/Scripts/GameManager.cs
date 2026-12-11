@@ -181,7 +181,7 @@ public class GameManager : MonoBehaviour
     public bool ShouldRefillOffering => !runFinished && !_thresholdReached && handsLeft > 0;
     public int CardsRemainingInDrawPile => Mathf.Max(0, currentDeck.Count - deckIndex);
     public bool CanUsePerfectGamble => !perfectGambleConfirmationOpen && CanUsePerfectGambleNow();
-    public bool CanUseGoldPocketwatch => !_goldPocketwatchUsedThisBattle && !_goldPocketwatchWaiting &&
+    public bool CanUseGoldPocketwatch => RelicSystem.Instance != null && RelicSystem.Instance.HasRelic(RelicType.GoldPocketwatch) && !_goldPocketwatchUsedThisBattle && !_goldPocketwatchWaiting &&
         _hasLastPlayedHandScore && CanPlayOfferingIgnoringGambleDialog && handHolder != null &&
         handHolder.cards.Count(c => c != null && !c.isDecayed && c.decayLevel == 0) >= 3 &&
         CardsRemainingInDrawPile >= 3 && selectedCards.Count == 0 && pendingDiscardCards.Count == 0 &&
