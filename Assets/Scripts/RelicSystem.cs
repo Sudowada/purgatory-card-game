@@ -534,9 +534,9 @@ public class RelicSystem : MonoBehaviour
     {
         _maxPlay = 3; _decayCount = 3; _minimumBase = 0;
         _decayEveryOtherTurn = false; _decayRotOnStack = false; _decayAll = false;
-        foreach (var r in activeRelics)
+        foreach (RelicType type in activeRelics.Select(r => r.type).Concat(_wornBookmarkCopy.HasValue ? new[] { _wornBookmarkCopy.Value } : System.Array.Empty<RelicType>()))
         {
-            switch (r.type)
+            switch (type)
             {
                 case RelicType.FourthHand:   _maxPlay = Mathf.Max(_maxPlay, 4); break;
                 case RelicType.DuelistsCode: _maxPlay = 1; break;
