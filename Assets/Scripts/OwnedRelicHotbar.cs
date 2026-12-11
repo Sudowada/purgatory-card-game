@@ -16,7 +16,7 @@ public class OwnedRelicHotbar : MonoBehaviour
         get
         {
             var ui = Instance;
-            if (ui == null || !ui.ShopOpen || Mouse.current == null) return false;
+            if (ui == null || !ui.BarVisible || Mouse.current == null) return false;
             Vector2 mouse = Mouse.current.position.ReadValue();
             Vector2 point = new Vector2(mouse.x, Screen.height - mouse.y) / ui.Scale;
             return ui.selected.HasValue || ui.BarRect.Contains(point);
@@ -50,6 +50,8 @@ public class OwnedRelicHotbar : MonoBehaviour
     private float Width => Screen.width / Scale;
     private float Height => Screen.height / Scale;
     private bool ShopOpen => window != null && window.IsOpen;
+    private bool BattleOpen => GameStateManager.Instance != null && GameStateManager.Instance.CurrentState == GameState.CardGame;
+    private bool BarVisible => ShopOpen || BattleOpen;
     private Rect BarRect => new Rect(Width - BarWidth - 20f, Height - 144f, BarWidth, 124f);
     private float BarWidth => Mathf.Max(270f, 24f + (RelicSystem.Instance != null ? RelicSystem.Instance.RelicCapacity : 5) * 90f);
 
@@ -61,7 +63,7 @@ public class OwnedRelicHotbar : MonoBehaviour
     void Update()
     {
         if (window == null) window = FindFirstObjectByType<ShopWindowInteractable>();
-        if (!ShopOpen)
+        if (!BarVisible)
         {
             selected = null;
             foreach (var preview in previews) if (preview.root != null) preview.root.SetActive(false);
@@ -79,7 +81,7 @@ public class OwnedRelicHotbar : MonoBehaviour
             preview.root.SetActive(true);
             preview.pivot.Rotate(Vector3.up, spinSpeed * Time.unscaledDeltaTime, Space.Self);
         }
-        if (selected.HasValue && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        if (selected.HasValue && BarVisible && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             HandleEscape();
     }
     void Rebuild()
@@ -158,7 +160,7 @@ public class OwnedRelicHotbar : MonoBehaviour
     public void CloseInspection() { selected = null; }
     void OnGUI()
     {
-        if (!ShopOpen || ShopManager.Instance == null || RelicSystem.Instance == null) return;
+        if (!BarVisible || RelicSystem.Instance == null || (ShopOpen && ShopManager.Instance == null)) return;
         if (title == null)
         {
             title = new GUIStyle(GUI.skin.label)
@@ -190,7 +192,7 @@ public class OwnedRelicHotbar : MonoBehaviour
             if (!selected.HasValue && slot.Contains(pointer))
             {
                 hover = preview.relic;
-                if (window.CanInteract && Event.current.type == EventType.MouseDown)
+                if ((!ShopOpen || (window != null && window.CanInteract)) && Event.current.type == EventType.MouseDown)
                 {
                     if (Event.current.button == 0) selected = preview.relic.type;
                     if (Event.current.button == 1) ShopRelicInterface.RequestJournal(preview.relic);
@@ -224,18 +226,37 @@ public class OwnedRelicHotbar : MonoBehaviour
         if (GUI.Button(new Rect(panel.x + 590, panel.y + 16, 40, 35), "X", button)) selected = null;
         GUI.DrawTexture(new Rect(panel.x + 24, panel.y + 80, 290, 290), preview.texture, ScaleMode.ScaleToFit, false);
         GUI.Label(new Rect(panel.x + 335, panel.y + 95, 290, 250), RelicSystem.Instance.GetRelicDescription(preview.relic), body);
-        GUI.Label(new Rect(panel.x + 24, panel.y + 385, 590, 30), "Selling removes this relic's effects and frees its slot.", body);
         bool enabled = GUI.enabled;
-        GUI.enabled = window.CanInteract;
-        Rect sellRect = new Rect(panel.x + 130, panel.y + 432, 390, 44);
-        ShopUITheme.ButtonBackground(sellRect, window.CanInteract,
-            sellRect.Contains(Event.current.mousePosition), true);
-        if (GUI.Button(sellRect,
-            "SELL RELIC  ·  +" + ShopManager.Instance.GetRelicSaleValue(preview.relic.type) + " G", button))
+        if (BattleOpen && preview.relic.type == RelicType.GoldPocketwatch)
         {
-            bool sold = ShopManager.Instance.TrySellRelic(preview.relic.type, out string reason);
-            ShopRelicInterface.Message = reason;
-            if (sold) { selected = null; signature = ""; Rebuild(); }
+            GUI.Label(new Rect(panel.x + 24, panel.y + 385, 590, 30),
+                "Replay your last hand's score; discard 3 cards.", body);
+            bool canUse = GameManager.Instance != null && GameManager.Instance.CanUseGoldPocketwatch;
+            GUI.enabled = canUse;
+            Rect useRect = new Rect(panel.x + 130, panel.y + 432, 390, 44);
+            ShopUITheme.ButtonBackground(useRect, canUse,
+                useRect.Contains(Event.current.mousePosition), true);
+            if (GUI.Button(useRect, canUse ? "USE POCKETWATCH" : "UNAVAILABLE", button))
+            {
+                GameManager.Instance.RequestGoldPocketwatch();
+                selected = null;
+            }
+        }
+        else if (ShopOpen)
+        {
+            GUI.Label(new Rect(panel.x + 24, panel.y + 385, 590, 30),
+                "Selling removes this relic's effects and frees its slot.", body);
+            GUI.enabled = window != null && window.CanInteract;
+            Rect sellRect = new Rect(panel.x + 130, panel.y + 432, 390, 44);
+            ShopUITheme.ButtonBackground(sellRect, GUI.enabled,
+                sellRect.Contains(Event.current.mousePosition), true);
+            if (GUI.Button(sellRect,
+                "SELL RELIC  ·  +" + ShopManager.Instance.GetRelicSaleValue(preview.relic.type) + " G", button))
+            {
+                bool sold = ShopManager.Instance.TrySellRelic(preview.relic.type, out string reason);
+                ShopRelicInterface.Message = reason;
+                if (sold) { selected = null; signature = ""; Rebuild(); }
+            }
         }
         GUI.enabled = enabled;
     }
