@@ -218,7 +218,6 @@ public class RelicSystem : MonoBehaviour
             RelicType.Horseshoe => $"Current: +{(ShopManager.Instance != null ? ShopManager.Instance.luck * 10f : 0f):0.##} Mult",
             RelicType.Reliquary => $"Current: +{activeRelics.Count * 3} Mult",
             RelicType.BurningMatch => $"Current: +{_burningMatchCurrentMult} Mult",
-            RelicType.Reliquary => $"Current: +{activeRelics.Count * 3} Mult",
             RelicType.LoneWolf => $"Current: +{earned:0.##} Mult",
             RelicType.GrindCore => $"Current: +{earned:0.##} Mult",
             RelicType.HighValueInvest => $"Current: +{earned:0.##} Mult",
