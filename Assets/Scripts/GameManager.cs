@@ -1152,7 +1152,7 @@ public class GameManager : MonoBehaviour
             originalValue         = swappedCard.cardValue;
             swappedCard.cardValue = 11;
         }
-        ComboResult result = ComboEvaluator.Evaluate(toPlay, currentEnemyCard, minimumBase, stageNumber);
+        ComboResult result = ComboEvaluator.Evaluate(toPlay, currentEnemyCard, minimumBase, stageNumber, handHolder != null ? handHolder.cards : null);
         if (swappedCard != null)
             swappedCard.cardValue = originalValue;
         if (RelicSystem.Instance != null)
