@@ -243,7 +243,7 @@ public class RelicSystem : MonoBehaviour
             {
                 if (card == null) continue;
                 var key = (card.cardValue, card.cardSuit);
-                _threadbarePointBonus[key] = (_threadbarePointBonus.TryGetValue(key, out int old) ? old : 0) + 6;
+                _threadbarePointBonus[key] = (_threadbarePointBonus.TryGetValue(key, out int old) ? old : 0) + 10;
             }
         }
         if (HasRelic(RelicType.BarbedThimble))
@@ -1150,7 +1150,7 @@ public class RelicSystem : MonoBehaviour
         RelicType.LoneWolf        => new Relic(type, RelicCategory.ScalingMultiplier, "Lone Wolf",        "Single-card play: +0.2 persistent Mult.", "Alone, unbowed."),
         RelicType.TurnInvestor    => new Relic(type, RelicCategory.ScalingMultiplier, "Turn Investor",    "+2 Mult per 5 gold held.",                     "Every breath is compounding interest."),
         RelicType.GrindCore       => new Relic(type, RelicCategory.ScalingMultiplier, "Grind Core",       "Win streak: +0.1 persistent Mult per win.",            "Momentum is everything."),
-        RelicType.PerfectHand     => new Relic(type, RelicCategory.ScalingMultiplier, "Perfect Hand",     "No decayed cards played: +10 score.",                 "Purity has its rewards."),
+        RelicType.PerfectHand     => new Relic(type, RelicCategory.ScalingMultiplier, "Perfect Hand",     "No decayed cards played: +30 score.",                 "Purity has its rewards."),
         RelicType.HighValueInvest => new Relic(type, RelicCategory.ScalingMultiplier, "High Value Fund",  "+0.05 persistent Mult per rank 10+ card played.",       "Invest in excellence."),
         RelicType.TimeEngine      => new Relic(type, RelicCategory.ScalingMultiplier, "Time Engine",      "+0.08 Mult per elapsed round.",                               "Purgatory is patient."),
         RelicType.AnchorCard      => new Relic(type, RelicCategory.CardManipulation,  "Anchor Card",      "Lowest-value card is immune to decay.",                           "One thing holds."),
