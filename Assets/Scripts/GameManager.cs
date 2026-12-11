@@ -381,7 +381,7 @@ public class GameManager : MonoBehaviour
 
         int minimumBase = RelicSystem.Instance != null
             ? RelicSystem.Instance.GetMinimumBase() : 0;
-        preview = ComboEvaluator.Evaluate(choices, currentEnemyCard, minimumBase, stageNumber);
+        preview = ComboEvaluator.Evaluate(choices, currentEnemyCard, minimumBase, stageNumber, handHolder != null ? handHolder.cards : null);
         RelicSystem.Instance?.ApplyRelicModifiers(preview, false, handHolder != null ? handHolder.cards : null);
         return true;
     }
@@ -904,6 +904,7 @@ public class GameManager : MonoBehaviour
         }
         enemyTelegraph?.ClearTelegraph();
         roundNumber++;
+        RelicSystem.Instance?.OnRoundStarted();
         ResetHandDiscardState();
         FindFirstObjectByType<ShopWindowInteractable>()?.InvalidateStockForNextVisit();
         stageNumber = Mathf.Clamp(roundNumber, 1, 8);
@@ -1044,7 +1045,7 @@ public class GameManager : MonoBehaviour
             originalValue         = swappedCard.cardValue;
             swappedCard.cardValue = 11;
         }
-        ComboResult result = ComboEvaluator.Evaluate(toPlay, currentEnemyCard, minimumBase, stageNumber);
+        ComboResult result = ComboEvaluator.Evaluate(toPlay, currentEnemyCard, minimumBase, stageNumber, handHolder != null ? handHolder.cards : null);
         if (swappedCard != null)
             swappedCard.cardValue = originalValue;
         if (RelicSystem.Instance != null)
