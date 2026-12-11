@@ -25,6 +25,7 @@ public class Card : MonoBehaviour
         15 - cardValue + (RelicSystem.Instance != null
             ? RelicSystem.Instance.GetSuitPointBonus(cardSuit)
               + RelicSystem.Instance.GetRankPointBonus(cardValue)
+              + RelicSystem.Instance.GetPermanentPointBonus(cardValue, cardSuit)
             : 0)
         - pointDamageTaken);
     [HideInInspector] public int pointDamageTaken;
