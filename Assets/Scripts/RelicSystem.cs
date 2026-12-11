@@ -1138,7 +1138,7 @@ public class RelicSystem : MonoBehaviour
         RelicType.RotAlchemist    => new Relic(type, RelicCategory.DecayManipulation, "Rot Alchemist",    "+1 Mult per decay stack played.",           "Ruin is a resource."),
         RelicType.CorrosionEngine => new Relic(type, RelicCategory.DecayManipulation, "Corrosion Engine", "Decay adds face value instead of lowering it.",           "Corruption breeds power."),
         RelicType.SlowRot         => new Relic(type, RelicCategory.DecayManipulation, "Slow Rot",         "Decay every other turn.",                                   "Time moves differently here."),
-        RelicType.RotBurst        => new Relic(type, RelicCategory.DecayManipulation, "Rot Burst",        "Fully rotted card: +10 score.",                        "Death is an offering."),
+        RelicType.RotBurst        => new Relic(type, RelicCategory.DecayManipulation, "Rot Burst",        "Fully rotted card: +30 score.",                        "Death is an offering."),
         RelicType.Purifier        => new Relic(type, RelicCategory.DecayManipulation, "Purifier",         "Each turn, remove 1 decay from your most-decayed card.",        "Something resists the rot."),
         RelicType.NecromancyRelic => new Relic(type, RelicCategory.DecayManipulation, "Necromancy",       "+20 Point Value per fully rotten card played.",                 "The dead serve willingly."),
         RelicType.PairAddict      => new Relic(type, RelicCategory.ComboEngine,       "Pair Addict",      "Pairs and Two Pair: triple base Mult.",                                "Symmetry is sacred."),
