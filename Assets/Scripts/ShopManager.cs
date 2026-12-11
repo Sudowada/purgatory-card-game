@@ -252,6 +252,7 @@ public class ShopManager : MonoBehaviour
         { reason = "Relic is no longer owned."; return false; }
         int value = GetRelicSaleValue(type);
         system.RemoveRelic(type);
+        system.OnRelicSold(type);
         purchasePrices.Remove(type);
         AddGold(value);
         reason = $"Sold for {value} gold.";
