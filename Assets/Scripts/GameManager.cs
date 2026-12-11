@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
 using DG.Tweening;
@@ -83,13 +84,19 @@ public class GameManager : MonoBehaviour
     private readonly List<Card> pendingDiscardCards = new List<Card>(3);
     private int discardsUsedThisHand;
     private bool perfectGambleConfirmationOpen;
+    private bool _goldPocketwatchUsedThisBattle;
+    private bool _goldPocketwatchWaiting;
+    private bool _hasLastPlayedHandScore;
+    private int _lastPlayedHandScore;
     public bool PerfectGambleConfirmationOpen => perfectGambleConfirmationOpen;
     public int DiscardSelectionCount => pendingDiscardCards.Count;
     public int DiscardActionsRemaining => Mathf.Max(0, discardActionsPerHand - discardsUsedThisHand);
     public string DiscardSelectionLabel => string.Join("  ",
         pendingDiscardCards.Where(c => c != null)
             .Select(c => c.GetDisplayValue() + c.cardSuit));
-    public string DiscardHudStatus => DiscardActionsRemaining <= 0
+    public string DiscardHudStatus => _goldPocketwatchWaiting
+        ? $"GOLD POCKETWATCH  ·  HOVER + D  ·  DISCARD {pendingDiscardCards.Count}/3"
+        : DiscardActionsRemaining <= 0
         ? "DISCARD USED  ·  RESET NEXT HAND"
         : pendingDiscardCards.Count == 0
             ? "DISCARD 0/3  ·  HOVER + D TO MARK"
@@ -141,6 +148,8 @@ public class GameManager : MonoBehaviour
         if (stateManager != null &&
             (!hasObservedCardState || lastObservedCardState != stateManager.CurrentState))
             HandleCardGameStateChanged(stateManager.CurrentState);
+        if (Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame)
+            RequestGoldPocketwatch();
     }
     private bool IsSeated => GameStateManager.Instance == null ||
         GameStateManager.Instance.CurrentState == GameState.CardGame;
@@ -172,7 +181,53 @@ public class GameManager : MonoBehaviour
     public bool ShouldRefillOffering => !runFinished && !_thresholdReached && handsLeft > 0;
     public int CardsRemainingInDrawPile => Mathf.Max(0, currentDeck.Count - deckIndex);
     public bool CanUsePerfectGamble => !perfectGambleConfirmationOpen && CanUsePerfectGambleNow();
+    public bool CanUseGoldPocketwatch => !_goldPocketwatchUsedThisBattle && !_goldPocketwatchWaiting &&
+        _hasLastPlayedHandScore && CanPlayOfferingIgnoringGambleDialog && handHolder != null &&
+        handHolder.cards.Count(c => c != null && !c.isDecayed && c.decayLevel == 0) >= 3 &&
+        CardsRemainingInDrawPile >= 3 && selectedCards.Count == 0 && pendingDiscardCards.Count == 0 &&
+        (cachedOfferingController == null || cachedOfferingController.OfferedCount == 0);
     public bool CanConfirmPerfectGamble => perfectGambleConfirmationOpen && CanUsePerfectGambleNow();
+
+    public void RequestGoldPocketwatch()
+    {
+        if (!CanUseGoldPocketwatch)
+        {
+            ShowMessage("Gold Pocketwatch is unavailable right now.");
+            return;
+        }
+        _goldPocketwatchWaiting = true;
+        ShowMessage("Gold Pocketwatch: mark 3 cards with D to replay your last hand.");
+        RefreshOfferingHUD();
+    }
+
+    public void CancelGoldPocketwatch()
+    {
+        if (!_goldPocketwatchWaiting) return;
+        foreach (Card card in pendingDiscardCards)
+            if (card != null) card.GetComponentInParent<Card3DInteractable>(true)?.PunchSwap(-1f);
+        pendingDiscardCards.Clear();
+        _goldPocketwatchWaiting = false;
+        RefreshOfferingHUD();
+    }
+
+    private IEnumerator CompleteGoldPocketwatchAfterDiscard()
+    {
+        _goldPocketwatchWaiting = false;
+        _goldPocketwatchUsedThisBattle = true;
+        isAnimating = true;
+        yield return new WaitForSeconds(0.25f);
+        int replayed = _lastPlayedHandScore;
+        long total = (long)roundScore + replayed;
+        roundScore = (int)System.Math.Max(int.MinValue, System.Math.Min(int.MaxValue, total));
+        handsLeft = Mathf.Max(0, handsLeft - 1);
+        UpdateHUD();
+        deckVisual?.UpdateCounts(CardsRemainingInDrawPile, discardPile.Count + sacrificedPile.Count);
+        ShowMessage($"Gold Pocketwatch replayed the last hand: {replayed:+#;-#;0} points.");
+        isAnimating = false;
+        if (roundScore >= currentThreshold) OnThresholdReached();
+        else if (handsLeft <= 0 || handHolder.cards.Count == 0) TriggerGameOver();
+        RefreshOfferingHUD();
+    }
 
     private bool CanUsePerfectGambleNow()
     {
@@ -281,7 +336,7 @@ public class GameManager : MonoBehaviour
             ShowMessage("Return staged cards before discarding.");
             return false;
         }
-        if (DiscardActionsRemaining <= 0)
+        if (DiscardActionsRemaining <= 0 && !_goldPocketwatchWaiting)
         {
             ShowMessage("Discard already used this hand.");
             return false;
@@ -329,6 +384,7 @@ public class GameManager : MonoBehaviour
             RelicSystem.Instance?.OnDiscardUsed();
             deckVisual?.OnCardDiscarded();
             ShowMessage("Discarded 3 cards. Drew 3 replacements.");
+            if (_goldPocketwatchWaiting) StartCoroutine(CompleteGoldPocketwatchAfterDiscard());
         }
         RefreshOfferingHUD();
         return true;
@@ -904,7 +960,11 @@ public class GameManager : MonoBehaviour
         }
         enemyTelegraph?.ClearTelegraph();
         roundNumber++;
-        RelicSystem.Instance?.OnRoundStarted();
+        _goldPocketwatchUsedThisBattle = false;
+        _goldPocketwatchWaiting = false;
+        _hasLastPlayedHandScore = false;
+        _lastPlayedHandScore = 0;
+        RelicSystem.Instance?.OnRoundStarted(roundNumber);
         ResetHandDiscardState();
         FindFirstObjectByType<ShopWindowInteractable>()?.InvalidateStockForNextVisit();
         stageNumber = Mathf.Clamp(roundNumber, 1, 8);
@@ -1045,6 +1105,7 @@ public class GameManager : MonoBehaviour
             originalValue         = swappedCard.cardValue;
             swappedCard.cardValue = 11;
         }
+        RelicSystem.Instance?.OnCardsCommittedForScoring(toPlay);
         ComboResult result = ComboEvaluator.Evaluate(toPlay, currentEnemyCard, minimumBase, stageNumber, handHolder != null ? handHolder.cards : null);
         if (swappedCard != null)
             swappedCard.cardValue = originalValue;
@@ -1067,6 +1128,8 @@ public class GameManager : MonoBehaviour
             result.finalScore = (int)System.Math.Min(int.MaxValue,
                 (long)result.finalScore + scoreBoost);
         }
+        _lastPlayedHandScore = result.finalScore;
+        _hasLastPlayedHandScore = true;
         int scoreBefore = roundScore;
         int scoreGained = result.finalScore;
         StartCoroutine(AnimateScorePreview(result, scoreBefore, scoreGained));
@@ -1152,6 +1215,7 @@ public class GameManager : MonoBehaviour
             originalValue         = swappedCard.cardValue;
             swappedCard.cardValue = 11;
         }
+        RelicSystem.Instance?.OnCardsCommittedForScoring(toPlay);
         ComboResult result = ComboEvaluator.Evaluate(toPlay, currentEnemyCard, minimumBase, stageNumber, handHolder != null ? handHolder.cards : null);
         if (swappedCard != null)
             swappedCard.cardValue = originalValue;
@@ -1174,6 +1238,8 @@ public class GameManager : MonoBehaviour
             result.finalScore = (int)System.Math.Min(int.MaxValue,
                 (long)result.finalScore + scoreBoost);
         }
+        _lastPlayedHandScore = result.finalScore;
+        _hasLastPlayedHandScore = true;
         int scoreBefore = roundScore;
         int scoreGained = result.finalScore;
         Coroutine scoreAnimation = StartCoroutine(AnimateScorePreview(result, scoreBefore, scoreGained));
