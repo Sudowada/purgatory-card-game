@@ -215,6 +215,12 @@ public class ShopWindowInteractable : MonoBehaviour
             return;
         }
         ClickTrace($"Hatch hit at {hit.distance:0.##}m.");
+        if (gm != null && !gm.IsShopOpen && gm.RoundTarget > 0 &&
+            gm.RoundScore >= gm.RoundTarget)
+        {
+            gm.OpenShop();
+            return;
+        }
         OpenForRun();
     }
     IEnumerator ZoomInAndOpen()
