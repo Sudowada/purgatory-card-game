@@ -1075,12 +1075,12 @@ public class GameManager : MonoBehaviour
             var physical = card.GetComponentInParent<Card3DInteractable>(true);
             if (physical != null)
             {
+                physical.gameObject.SetActive(true);
                 physical.ReturnToHandState();
                 physical.AnimateDealFromDeck(
                     offering.DeckDrawPoint.position,
                     offering.DeckDrawPoint.rotation,
                     initialDrawDuration);
-                physical.gameObject.SetActive(true);
                 handHolder.SetCardVisible(card, true);
                 yield return new WaitForSeconds(initialDrawStagger);
             }
