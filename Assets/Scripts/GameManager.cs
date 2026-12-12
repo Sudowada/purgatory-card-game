@@ -75,6 +75,7 @@ public class GameManager : MonoBehaviour
     private TextMeshProUGUI gameOverScoreText;
     // ── Runtime refs ──────────────────────────────────────────────────────────
     private AltarScene   altarScene;
+    [SerializeField] private ScoringAudioFeedback scoringAudio;
     private CardAnimator cardAnimator;
     private DeckVisual   deckVisual;
     private List<(int value, string suit)> discardPile = new List<(int, string)>();
@@ -460,6 +461,8 @@ public class GameManager : MonoBehaviour
         if (GetComponent<GameOverSequence>()  == null) gameObject.AddComponent<GameOverSequence>();
         if (GetComponent<CardAnimator>()      == null) gameObject.AddComponent<CardAnimator>();
         if (GetComponent<AudioManager>()      == null) gameObject.AddComponent<AudioManager>();
+        scoringAudio = scoringAudio != null ? scoringAudio : GetComponent<ScoringAudioFeedback>();
+        if (scoringAudio == null) scoringAudio = gameObject.AddComponent<ScoringAudioFeedback>();
         if (GetComponent<EventManager>()      == null) gameObject.AddComponent<EventManager>();
         if (GetComponent<DocumentSystem>()    == null) gameObject.AddComponent<DocumentSystem>();
         if (GetComponent<CollectiblesTable>() == null) gameObject.AddComponent<CollectiblesTable>();
@@ -757,6 +760,7 @@ public class GameManager : MonoBehaviour
     public int HandScoreRevision { get; private set; }
     private IEnumerator AnimateScorePreview(ComboResult result, int scoreBeforeHand, int scoreGained)
     {
+        scoringAudio?.PlayComboReveal(result.comboName);
         LastHandResult = result;
         HandScoreRevision++;
         var chipsTMP = FindTMP("PreviewBase");
@@ -769,10 +773,16 @@ public class GameManager : MonoBehaviour
         if (chipsTMP != null)
         {
             float t = 0f; float dur = 0.35f;
+            const int scoreTickCount = 4;
+            int nextScoreTick = 1;
             while (t < dur)
             {
                 t += Time.deltaTime;
-                chipsTMP.text = Mathf.RoundToInt(Mathf.Lerp(0, result.points, t / dur)).ToString();
+                float progress = Mathf.Clamp01(t / dur);
+                chipsTMP.text = Mathf.RoundToInt(Mathf.Lerp(0, result.points, progress)).ToString();
+                int reachedTicks = Mathf.FloorToInt(progress * scoreTickCount);
+                while (nextScoreTick <= reachedTicks)
+                    scoringAudio?.PlayScoreTick((float)nextScoreTick++ / scoreTickCount);
                 yield return null;
             }
             chipsTMP.text = result.points.ToString();
@@ -781,6 +791,7 @@ public class GameManager : MonoBehaviour
         if (multTMP != null)
         {
             multTMP.text = $"+{result.additiveMult:0.##} / x{result.multiplicativeMult:0.##}";
+            scoringAudio?.PlayMultiplierReveal(result.additiveMult, result.multiplicativeMult);
             var multGO = GameObject.Find("MultPill");
             if (multGO != null)
                 multGO.transform.DOPunchScale(Vector3.one * 0.12f, 0.25f, 5, 0.5f);
@@ -802,6 +813,7 @@ public class GameManager : MonoBehaviour
                 yield return null;
             }
             finalTMP.text = result.finalScore.ToString();
+            scoringAudio?.PlayScoreResolve(scoreBeforeHand + scoreGained >= currentThreshold);
             var scoreGO = GameObject.Find("ScorePill");
             if (scoreGO != null)
                 scoreGO.transform.DOPunchScale(Vector3.one * 0.15f, 0.3f, 6, 0.5f);
@@ -1124,6 +1136,7 @@ public class GameManager : MonoBehaviour
         _hasLastPlayedHandScore = true;
         int scoreBefore = roundScore;
         int scoreGained = result.finalScore;
+        scoringAudio?.PlayCardCommit();
         StartCoroutine(AnimateScorePreview(result, scoreBefore, scoreGained));
         ShowMessage(result.description + (scoreBoost > 0 ? $" +{scoreBoost} boost!" : ""));
         if (!_inputBlocked)
@@ -1228,6 +1241,7 @@ public class GameManager : MonoBehaviour
         _hasLastPlayedHandScore = true;
         int scoreBefore = roundScore;
         int scoreGained = result.finalScore;
+        scoringAudio?.PlayCardCommit();
         Coroutine scoreAnimation = StartCoroutine(AnimateScorePreview(result, scoreBefore, scoreGained));
         ShowMessage(result.description + (scoreBoost > 0 ? $" +{scoreBoost} boost!" : ""));
         if (!_inputBlocked)
