@@ -92,7 +92,10 @@ public class DeckReturnInteractable : MonoBehaviour
     {
         SetPromptVisible(false);
         _isLooking = false; _targetIntensity = 0f;
-        GameManager.Instance?.OnDeckInteracted();
+        GameManager manager = GameManager.Instance;
+        if (manager != null && !manager.TryEnterCardGameFromDeck())
+            return;
+
         GameStateManager.Instance?.GoToCardGame();
     }
 
