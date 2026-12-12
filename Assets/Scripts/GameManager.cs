@@ -11,6 +11,7 @@ public class GameManager : MonoBehaviour
     [Header("Hand")]
     [SerializeField] private HorizontalCardHolder handHolder;
     [SerializeField, Min(0f)] private float initialDrawStagger = 0.07f;
+    [SerializeField, Min(0.05f)] private float initialDrawDuration = 0.28f;
     [Header("Enemy Attack Tempo")]
     [SerializeField, Min(0f)] private float offeredAttackLeadIn = 0.3f;
     [SerializeField, Min(0f)] private float attackRecovery = 0.1f;
@@ -75,6 +76,7 @@ public class GameManager : MonoBehaviour
     private TextMeshProUGUI gameOverScoreText;
     // ── Runtime refs ──────────────────────────────────────────────────────────
     private AltarScene   altarScene;
+    private ShopSkipConfirmationUI shopSkipPrompt;
     [SerializeField] private ScoringAudioFeedback scoringAudio;
     private CardAnimator cardAnimator;
     private DeckVisual   deckVisual;
@@ -114,6 +116,11 @@ public class GameManager : MonoBehaviour
     private int  handsLeft           = 5;
     private int  maxHands            = 5;
     private bool _waitingToReturn    = false;
+    private bool _skipShopPromptOpen;
+    private bool _skipShopPromptSuppressedThisRun;
+    private bool _skipShopForNextRound;
+    private bool _inputBlockedBeforeSkipPrompt;
+    public bool IsShopSkipPromptOpen => _skipShopPromptOpen;
     private bool _thresholdReached   = false;
     private List<(int value, string suit)> currentDeck = new List<(int, string)>();
     private int deckIndex = 0;
@@ -461,6 +468,8 @@ public class GameManager : MonoBehaviour
         if (GetComponent<GameOverSequence>()  == null) gameObject.AddComponent<GameOverSequence>();
         if (GetComponent<CardAnimator>()      == null) gameObject.AddComponent<CardAnimator>();
         if (GetComponent<AudioManager>()      == null) gameObject.AddComponent<AudioManager>();
+        shopSkipPrompt = GetComponent<ShopSkipConfirmationUI>();
+        if (shopSkipPrompt == null) shopSkipPrompt = gameObject.AddComponent<ShopSkipConfirmationUI>();
         scoringAudio = scoringAudio != null ? scoringAudio : GetComponent<ScoringAudioFeedback>();
         if (scoringAudio == null) scoringAudio = gameObject.AddComponent<ScoringAudioFeedback>();
         if (GetComponent<EventManager>()      == null) gameObject.AddComponent<EventManager>();
@@ -535,7 +544,15 @@ public class GameManager : MonoBehaviour
         if (_waitingToReturn)
         {
             _waitingToReturn = false;
-            ContinueAfterRound();
+            if (_skipShopForNextRound)
+            {
+                _skipShopForNextRound = false;
+                StartRound();
+            }
+            else
+            {
+                ContinueAfterRound();
+            }
         }
         else if (pendingRoundStart || !roundStarted)
         {
@@ -1058,14 +1075,19 @@ public class GameManager : MonoBehaviour
             var physical = card.GetComponentInParent<Card3DInteractable>(true);
             if (physical != null)
             {
-                offering.PlaceNewDrawAtDeck(physical);
                 physical.ReturnToHandState();
+                physical.AnimateDealFromDeck(
+                    offering.DeckDrawPoint.position,
+                    offering.DeckDrawPoint.rotation,
+                    initialDrawDuration);
                 physical.gameObject.SetActive(true);
                 handHolder.SetCardVisible(card, true);
                 yield return new WaitForSeconds(initialDrawStagger);
             }
         }
-        yield return new WaitForSeconds(offering.RefillSettleDuration);
+        yield return new WaitForSeconds(Mathf.Max(
+            offering.RefillSettleDuration,
+            initialDrawDuration + initialDrawStagger));
         if (IsSeated) handHolder.SetHandVisible(true);
         else handHolder.SetHandVisible(false);
         offering.SetResolutionInputLocked(false);
@@ -1336,12 +1358,57 @@ public class GameManager : MonoBehaviour
     {
         ShowMessage("Explore freely. Find the deck of cards to return to the table.");
     }
+    public bool TryEnterCardGameFromDeck()
+    {
+        if (runFinished || roundEndInProgress || _skipShopPromptOpen)
+            return false;
+        if (!handInitialized || !_waitingToReturn || !ShopWasOfferedAfterRound())
+            return true;
+
+        if (_skipShopPromptSuppressedThisRun)
+        {
+            _skipShopForNextRound = true;
+            return true;
+        }
+        if (shopSkipPrompt == null)
+            return true;
+
+        _skipShopPromptOpen = true;
+        _skipShopForNextRound = true;
+        _inputBlockedBeforeSkipPrompt = IsInputBlocked;
+        SetInputBlocked(true);
+        GameStateManager.Instance?.SetModalInputLocked(true);
+        shopSkipPrompt.Show(HandleShopSkipPromptResult);
+        return false;
+    }
+
+    private bool ShopWasOfferedAfterRound()
+    {
+        return roundNumber == 1 || roundNumber % 2 == 0;
+    }
+
+    private void HandleShopSkipPromptResult(bool startNextRound, bool doNotShowAgain)
+    {
+        _skipShopPromptOpen = false;
+        if (doNotShowAgain)
+            _skipShopPromptSuppressedThisRun = true;
+
+        GameStateManager.Instance?.SetModalInputLocked(false);
+        SetInputBlocked(_inputBlockedBeforeSkipPrompt);
+
+        if (!startNextRound)
+        {
+            _skipShopForNextRound = false;
+            return;
+        }
+
+        _skipShopForNextRound = true;
+        GameStateManager.Instance?.GoToCardGame();
+    }
+
     public void OnDeckInteracted()
     {
-        // The deck interaction can arrive before the camera/state transition
-        // completes. OnStateChanged will deal once CardGame is active.
-        if (!handInitialized || roundEndInProgress) return;
-        if (!IsSeated) return;
+        if (!handInitialized || roundEndInProgress || !IsSeated) return;
         if (_waitingToReturn)
         {
             _waitingToReturn = false;
