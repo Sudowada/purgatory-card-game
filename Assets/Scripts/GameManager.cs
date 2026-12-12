@@ -1399,6 +1399,7 @@ public class GameManager : MonoBehaviour
         if (!startNextRound)
         {
             _skipShopForNextRound = false;
+            OpenShop();
             return;
         }
 
