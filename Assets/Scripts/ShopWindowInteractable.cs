@@ -166,6 +166,9 @@ public class ShopWindowInteractable : MonoBehaviour
     public void BuyDisplayedRelic(int index) { if (CanInteract) OnRelicBought(index); }
     void Update()
     {
+        if (GameManager.Instance != null && GameManager.Instance.IsShopSkipPromptOpen)
+            return;
+
         var kb = Keyboard.current;
         bool click = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
         bool key = kb != null && kb.eKey.wasPressedThisFrame;
