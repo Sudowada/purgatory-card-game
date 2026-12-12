@@ -296,7 +296,7 @@ public class RelicSystem : MonoBehaviour
     }
     public float LoadedDiceMult { get; private set; }
     // Commit-only result: 2 on heads, 0 on tails, 1 without a Poker Chip roll.
-    // Score previews must NEVER roll the coin or change this value.
+    // Previews never roll the coin.
     public int LastPokerChipMultiplier { get; private set; } = 1;
 
     public void OnShopRerolled()
@@ -313,8 +313,7 @@ public class RelicSystem : MonoBehaviour
     {
         switch (type)
         {
-            // Mult is intentionally rare: the difference tier remains the
-            // reliable source of multiplicative power for every build.
+            // Keep multiplicative Mult rarer than additive Mult.
             case RelicType.DuelistsCode:
             case RelicType.LoneWolf:
             case RelicType.GrindCore:
@@ -331,7 +330,7 @@ public class RelicSystem : MonoBehaviour
             case RelicType.TinySeesaw:
             case RelicType.BarbedWire:
                 return RelicRarity.Rare;
-            // Loaded Dice and Turn Investor give +Mult, not Mult.
+            // These relics grant additive Mult.
             case RelicType.LoadedDice:
             case RelicType.TurnInvestor:
             case RelicType.RerollToken: return RelicRarity.Uncommon;
@@ -383,7 +382,7 @@ public class RelicSystem : MonoBehaviour
             case RelicType.CrackedButton:
             case RelicType.BarbedThimble: return RelicRarity.Uncommon;
             case RelicType.BramsForceps: return RelicRarity.Uncommon;
-            // Suit-scoring relics are versatile but still reward deckbuilding.
+            // Suit bonuses reward focused decks.
             case RelicType.SpadeSeal:
             case RelicType.HeartSeal:
             case RelicType.DiamondSeal:
@@ -391,7 +390,7 @@ public class RelicSystem : MonoBehaviour
             case RelicType.MediumMult: return RelicRarity.Uncommon;
             case RelicType.SmallMult: return RelicRarity.Common;
             case RelicType.LargeMult: return RelicRarity.Rare;
-            // Parity point boosts are accessible, focused ranks take planning.
+            // Rank-specific bonuses require more deck focus.
             case RelicType.PieceOfChalk:
                         case RelicType.OddEtchings:
             case RelicType.EvenEtchings: return RelicRarity.Common;
@@ -403,8 +402,7 @@ public class RelicSystem : MonoBehaviour
             case RelicType.SmallChange: return RelicRarity.Uncommon;
             case RelicType.AceInTheHole: return RelicRarity.Rare;
         }
-        // Preserve the old shop's category buckets for legacy relics until
-        // individual rarities are assigned during the catalogue overhaul.
+        // Legacy relics still use category-based rarity.
         var category = MakeRelicStatic(type).category;
         if (category == RelicCategory.RuleChanger || category == RelicCategory.DecayManipulation)
             return RelicRarity.Common;
@@ -427,8 +425,7 @@ public class RelicSystem : MonoBehaviour
     public bool CanUsePerfectGamble => HasRelic(RelicType.PerfectGamble) && gamblerDiscardAvailable;
     public int  goldenCardIndex         = -1;
     private bool _goldenCardInPlay      = false;
-    // Tactical Delay alternates on committed offers: half Points, then +2 Mult.
-    // Kept across encounters, but reset if the relic is unequipped or reacquired.
+    // Alternates half Points and +2 Mult on committed hands.
     private bool _tacticalBonusNextHand = false;
     public bool TacticalDelayBonusNextHand => HasRelic(RelicType.TacticalDelay) && _tacticalBonusNextHand;
     public void MarkGoldenCardInPlay() => _goldenCardInPlay = true;
@@ -510,10 +507,7 @@ public class RelicSystem : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Add points only; never alter face value, identity, combos, or difference.
-    /// Called by Card.PointValue, so the on-card value and final Points agree.
-    /// </summary>
+    /// <summary>Suit bonuses affect Points only.</summary>
     public int GetSuitPointBonus(string suit)
     {
         switch (suit)
@@ -525,10 +519,7 @@ public class RelicSystem : MonoBehaviour
             default: return 0;
         }
     }
-    /// <summary>
-    /// Point relics stack per card, using card identity (A=1, J=11, Q=12, K=13).
-    /// Only changes raw Points; never alters face-value differences or combos.
-    /// </summary>
+    /// <summary>Rank bonuses affect Points only.</summary>
     public int GetRankPointBonus(int rank)
     {
         if (rank < 1 || rank > 13) return 0;
@@ -625,12 +616,7 @@ public class RelicSystem : MonoBehaviour
             _comboBankBonus += unusedCount * 0.1f;
         }
     }
-    /// <summary>
-    /// Award the Lone Wolf stack once for a committed single-card play.
-    /// Called after score calculation so this stack affects subsequent hands.
-    /// Kept separate from OnHandPlayed until the other scaling relic hooks are
-    /// intentionally connected; don't activate unrelated relic effects here.
-    /// </summary>
+    /// <summary>Applies Lone Wolf after scoring, for future hands.</summary>
     public void OnSingleCardPlayed(int cardCount)
     {
         if (cardCount == 1 && HasRelic(RelicType.LoneWolf))
@@ -765,9 +751,7 @@ public class RelicSystem : MonoBehaviour
             if (consumeOneShotEffects) _snowballPairStreak = hasPair ? _snowballPairStreak + 1 : 0;
         }
 
-        // Tactical Delay's preview is deterministic. Only a *committed* offer
-        // advances the phase. Apply half Points before +Mult, Mult and tier Mult,
-        // never by halving the final score or changing individual card identities.
+        // Only committed hands advance Tactical Delay.
         bool tacticalActive = HasRelic(RelicType.TacticalDelay);
         bool tacticalBonusThisHand = tacticalActive && _tacticalBonusNextHand;
         if (tacticalActive && !tacticalBonusThisHand && !result.isPenalty)
@@ -775,10 +759,9 @@ public class RelicSystem : MonoBehaviour
         if (tacticalActive && consumeOneShotEffects)
             _tacticalBonusNextHand = !tacticalBonusThisHand;
 
-        // Previewing must never roll or alter the last committed payout.
+        // Previews leave the last Poker Chip result unchanged.
         if (consumeOneShotEffects) LastPokerChipMultiplier = 1;
-        // Negative-score offers are also a risk: a heads doubles the penalty,
-        // while tails removes it. This prevents poker-chip free immunity.
+        // Poker Chip also doubles or removes a loss penalty.
         bool lostToEnemy = result.difference < 0;
         if (consumeOneShotEffects && lostToEnemy && HasRelic(RelicType.BrokenVase))
             GainMult(RelicType.BrokenVase, 0.1f);
@@ -928,11 +911,11 @@ public class RelicSystem : MonoBehaviour
         }
         if (tacticalBonusThisHand) addMult += 2f;
         if (HasRelic(RelicType.LoadedDice)) addMult += LoadedDiceMult;
-        // General-purpose additive Mult: compatible with any combo and suit.
+        // Flat additive Mult.
         if (HasRelic(RelicType.SmallMult)) addMult += _crackedAbacusCurrentMult;
         if (HasRelic(RelicType.MediumMult)) addMult += 4f;
         if (HasRelic(RelicType.LargeMult)) addMult += 9f;
-        // All of these are additive, per-card (not once per offer).
+        // These bonuses apply per played card.
         if (cards != null)
         {
             if (HasRelic(RelicType.OddCollector))
@@ -959,14 +942,12 @@ public class RelicSystem : MonoBehaviour
         if (HasRelic(RelicType.Horseshoe) && ShopManager.Instance != null)
             addMult += ShopManager.Instance.luck * 10f;
         if (HasRelic(RelicType.GoldenEgg)) addMult -= 100f;
-        // Turn Investor: dynamic +Mult from gold HELD, not spent or earned
-        // lifetime gold. Uncapped, recalculated for both preview and scoring.
+        // Turn Investor scales with current gold.
         if (HasRelic(RelicType.TurnInvestor) && ShopManager.Instance != null)
             addMult += (ShopManager.Instance.playerGold / 5) * 2f;
         // Starts with base 1 + combo bonus.
         float mulMult = 1f;                    // relic multiplicative stack
-        // Bent Ruler starts at x1.1; a qualifying committed offer adds a stack.
-        // Previews include the stack that the committed hand will earn.
+        // Previews include a Bent Ruler stack earned by the hand.
         mulMult *= persistentMult + (bentRulerStackThisHand && !consumeOneShotEffects ? 0.1f : 0f);
         // ── Persistent Mult: harder-to-find, run-scaling relics ─────────────
         // ── ComboBank ─────────────────────────────────────────────────────────
@@ -998,7 +979,7 @@ public class RelicSystem : MonoBehaviour
         if (HasRelic(RelicType.LowCardGenius) && cards != null)
             if (cards.All(c => c.cardValue <= 4))
                 addMult *= 2f;
-        // ── PerfectHand: no decayed cards → +10 flat after formula ───────────
+        // Perfect Hand adds 30 Points without decay.
         int flatBonus = 0;
         if (HasRelic(RelicType.PerfectHand) && cards != null && !cards.Any(c => c.isDecayed))
             flatBonus += 30;
@@ -1035,8 +1016,7 @@ public class RelicSystem : MonoBehaviour
                 ? ShopManager.Instance.PokerChipWinChance : 0.5f;
             bool heads = Random.value < chance;
             LastPokerChipMultiplier = heads ? 2 : 0;
-            // The chip acts LAST on the complete hand score (including flat
-            // bonuses), not just on one scoring ingredient. 0 truly means 0.
+            // Poker Chip applies to the final score.
             finalScore = heads
                 ? (int)System.Math.Min(int.MaxValue, (long)finalScore * 2L) : 0;
             mulMult *= LastPokerChipMultiplier; // Show the outcome in the HUD.
@@ -1046,8 +1026,7 @@ public class RelicSystem : MonoBehaviour
                 : " | POKER CHIP: TAILS 0";
         }
         result.finalScore = finalScore;
-        // Keep the in-world OFFER result message aligned with the four
-        // distinct scoring ingredients shown in ScoreHUD.
+        // Match the offer message to the score HUD.
         result.description =
             $"{result.comboName} | DIFF +{result.difference} | " +
             $"{result.points:N0} POINTS · +{addMult:0.##} +MULT · " +
