@@ -937,6 +937,7 @@ public class GameManager : MonoBehaviour
         {
             pendingRoundStart = true;
             roundStarted = false;
+            _thresholdReached = false;
             Debug.Log("[HandFlow] Waiting for the player to enter CardGame.");
             SetInputBlocked(true);
             handHolder.SetHandVisible(false);
