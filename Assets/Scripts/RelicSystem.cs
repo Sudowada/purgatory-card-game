@@ -1308,12 +1308,12 @@ public class RelicSystem : MonoBehaviour
             RelicType.BurntMatch      => has(RelicType.TailorsNeedle)  ? "Synergy: Same-suit Points and Mult" :
                                          has(RelicType.LooseThread)    ? "Synergy: Same-suit Points and Mult" : "",
             RelicType.LoadedDice      => has(RelicType.CouponStub)     ? "Synergy: Cheaper rerolls still stack Mult" :
-                                         has(RelicType.LuckyPenny)     ? "Synergy: Rerolls stack Mult and Rare odds" : "",
+                                         has(RelicType.LuckyPenny)     ? "Synergy: Rerolls add Mult; Luck adds Points" : "",
             RelicType.RerollToken     => has(RelicType.CouponStub)     ? "Synergy: Free rerolls, cheaper paid rerolls" :
-                                         has(RelicType.LuckyPenny)     ? "Synergy: Free rerolls improve Rare odds" : "",
-            RelicType.CoinFlip        => has(RelicType.LuckyPenny)     ? "Synergy: Saved rerolls improve Rare odds" : "",
+                                         has(RelicType.LoadedDice)     ? "Synergy: Free rerolls add Mult" : "",
+            RelicType.CoinFlip        => has(RelicType.LuckyPenny)     ? "Synergy: Luck boosts free rerolls and Points" : "",
             RelicType.PennyJar        => has(RelicType.LoadedDice)     ? "Synergy: +Gold and +Mult per reroll" :
-                                         has(RelicType.LuckyPenny)     ? "Synergy: Rerolls pay and improve Rare odds" :
+                                         has(RelicType.LuckyPenny)     ? "Synergy: Rerolls pay; Luck adds Points" :
                                          has(RelicType.CouponStub)     ? "Synergy: Cheaper rerolls pay gold" :
                                          has(RelicType.CoinFlip)        ? "Synergy: Coin Flip rerolls pay gold" : "",
             RelicType.InterestSlip    => has(RelicType.TurnInvestor)   ? "Synergy: Gold adds interest and +Mult" : "",
@@ -1327,8 +1327,12 @@ public class RelicSystem : MonoBehaviour
             RelicType.BarbedWire => has(RelicType.GlassCannon)   ? "Synergy: Enemy +20 then doubles; x9 Mult" : "",
             RelicType.CouponStub      => has(RelicType.LoadedDice)     ? "Synergy: Cheaper rerolls still stack Mult" :
                                          has(RelicType.RerollToken)    ? "Synergy: Free rerolls plus a paid discount" : "",
-            RelicType.LuckyPenny      => has(RelicType.LoadedDice)     ? "Synergy: Rerolls stack Mult and Rare odds" :
-                                         has(RelicType.CoinFlip)       ? "Synergy: Free rerolls improve Rare odds" : "",
+            RelicType.LuckyPenny      => has(RelicType.Cerberus)       ? "Synergy: Three of a Kind builds Luck and Points" :
+                                         has(RelicType.GamblersTouch) ? "Synergy: Luck boosts gambles and Points" :
+                                         has(RelicType.FourLeafClover) ? "Synergy: Luck boosts odds and Points" :
+                                         has(RelicType.RabbitsFoot)    ? "Synergy: Clubs add Luck and Points" :
+                                         has(RelicType.LoadedDice)     ? "Synergy: Rerolls add Mult; Luck adds Points" :
+                                         has(RelicType.CoinFlip)       ? "Synergy: Luck boosts free rerolls and Points" : "",
             RelicType.LooseThread     => has(RelicType.TailorsNeedle)  ? "Synergy: Same-suit Mult stacks" :
                                          has(RelicType.BurntMatch)     ? "Synergy: Suit Points and Mult" : "",
             RelicType.Scorecard       => has(RelicType.BentRuler)      ? "Synergy: Narrow wins stack Mult and Points" :
@@ -1337,6 +1341,18 @@ public class RelicSystem : MonoBehaviour
                                          has(RelicType.RationTicket)   ? "Synergy: Narrow wins pay gold" : "",
             RelicType.RationTicket    => has(RelicType.Scorecard)      ? "Synergy: Narrow wins pay gold and Points" :
                                          has(RelicType.BentRuler)      ? "Synergy: Narrow wins stack Mult" : "",
+            RelicType.Cerberus => has(RelicType.Horseshoe) ? "Synergy: Three of a Kind builds Mult" :
+                                        has(RelicType.LuckyPenny) ? "Synergy: Three of a Kind builds Luck and Points" : "",
+            RelicType.GamblersTouch => has(RelicType.PokerChip) ? "Synergy: Luck boosts both gambles" :
+                                           has(RelicType.Horseshoe) ? "Synergy: +Mult and better odds from Luck" :
+                                           has(RelicType.LuckyPenny) ? "Synergy: Luck boosts gambles and Points" : "",
+            RelicType.RottingFlesh => has(RelicType.DeadFly) ? "Synergy: Decay adds Points and Mult" :
+                                          has(RelicType.SootRag) ? "Synergy: Decay adds Points and Mult" :
+                                          has(RelicType.Ledger) ? "Synergy: Rot adds +Mult and Mult" :
+                                          has(RelicType.DoubleDecay) ? "Synergy: More decay, more Mult" : "",
+            RelicType.DeadFly => has(RelicType.RottingFlesh) ? "Synergy: Decay adds Points and Mult" :
+                                    has(RelicType.SootRag) ? "Synergy: Decay adds Points and Mult" :
+                                    has(RelicType.DoubleDecay) ? "Synergy: More decay, more Mult" : "",
             _ => ""
         };
     }
