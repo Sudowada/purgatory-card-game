@@ -1371,6 +1371,7 @@ public class GameManager : MonoBehaviour
     public void OpenShop()
     {
         if (inShop || runFinished) return;
+        _waitingToReturn = false;
         inShop = true;
         roundStarted = false;
         if (handHolder != null) handHolder.SetHandVisible(false);
