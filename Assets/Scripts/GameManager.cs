@@ -319,11 +319,7 @@ public class GameManager : MonoBehaviour
         isAnimating = false;
         ShowMessage("Perfect Gamble: replaced the entire hand.");
     }
-    /// <summary>
-    /// D marks or unmarks the hovered card. Once three healthy hand cards are
-    /// marked, they all go to discard and get three immediate replacements.
-    /// One action per hand by default, configurable in the Inspector.
-    /// </summary>
+    /// <summary>D marks three healthy cards to discard and replace.</summary>
     public bool TryDiscardCard(Card card)
     {
         if (!CanPlayOffering || card == null || handHolder == null ||
@@ -398,9 +394,7 @@ public class GameManager : MonoBehaviour
         pendingDiscardCards.Clear();
         discardsUsedThisHand = 0;
     }
-    // Attach/update the effect on a currently drawn card. The current deck uses
-    // value/suit identities; duplicate cards with different effects will need
-    // persistent card IDs when the shop/deck data model is expanded.
+    // Return effects are keyed by card value and suit.
     public void SetReturnEffect(Card card, bool enabled)
     {
         if (card == null) return;
@@ -413,10 +407,7 @@ public class GameManager : MonoBehaviour
     {
         return ShouldRefillOffering && TryAssignNextCard(slot);
     }
-    /// <summary>
-    /// Returns live score ingredients from 3D altar staging or 2D card selection.
-    /// Preview relic modifiers must not consume one-shot bonuses.
-    /// </summary>
+    /// <summary>Calculates a score preview without consuming relic effects.</summary>
     public bool TryGetLiveScorePreview(out ComboResult preview)
     {
         preview = default;
@@ -1039,8 +1030,7 @@ public class GameManager : MonoBehaviour
             ? RelicSystem.Instance.GetStartingDecayStacks(card.faceValue) : 0;
         if (startingDecay > 0) card.ApplyDecay(startingDecay);
 
-        // Refresh 3D card presentation immediately after assigning the first dealt
-        // card (and every replacement), before the animation makes it visible.
+        // Refresh the card visuals after dealing or replacement.
         card.GetComponentInParent<Card3DView>(true)?.RefreshVisuals();
         card.GetComponentInParent<CardPipLayout>(true)?.RefreshPips();
         return true;
@@ -1123,8 +1113,7 @@ public class GameManager : MonoBehaviour
         {
             scoreBoost = ConsumableSystem.Instance != null
                 ? ConsumableSystem.Instance.ConsumeScoreBoost() : 0;
-            // Poker Chip's committed flip applies to the ENTIRE offered score,
-            // including consumable boosts. Tails must still leave exactly 0.
+            // Apply Poker Chip to the full score, including consumable boosts.
             int payout = RelicSystem.Instance != null
                 ? RelicSystem.Instance.LastPokerChipMultiplier : 1;
             scoreBoost = (int)System.Math.Min(int.MaxValue, (long)scoreBoost * payout);
@@ -1170,15 +1159,7 @@ public class GameManager : MonoBehaviour
         ResetHandDiscardState();
         isAnimating = false;
     }
-    // ── Play (from the 3D altar / CardOfferingController) ───────────────────────
-    // Parallel path to OnPlayPressed/PlayRoutine above — kept separate so the
-    // existing 2D-selection flow is never touched. Scoring math, relics,
-    // consumables, decay and event triggers are identical; the differences are:
-    //   - toPlay is passed in directly (already chosen via altar staging)
-    //   - no cardAnimator.PlayCards() call, since CardOfferingController's own
-    //     burn/altar visuals already represent the card being played
-    //   - onComplete fires after scoring/decay. The controller then returns
-    //     Return cards unchanged and refills other slots from the draw pile.
+    // 3D altar scoring uses the same rules as the 2D play path.
     public void PlayOfferedCards(List<Card> toPlay, System.Action onComplete = null)
     {
         if (!CanPlayOffering || toPlay == null || toPlay.Count == 0)
@@ -1236,8 +1217,7 @@ public class GameManager : MonoBehaviour
         {
             scoreBoost = ConsumableSystem.Instance != null
                 ? ConsumableSystem.Instance.ConsumeScoreBoost() : 0;
-            // Poker Chip's committed flip applies to the ENTIRE offered score,
-            // including consumable boosts. Tails must still leave exactly 0.
+            // Apply Poker Chip to the full score, including consumable boosts.
             int payout = RelicSystem.Instance != null
                 ? RelicSystem.Instance.LastPokerChipMultiplier : 1;
             scoreBoost = (int)System.Math.Min(int.MaxValue, (long)scoreBoost * payout);
