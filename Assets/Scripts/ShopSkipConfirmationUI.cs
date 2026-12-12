@@ -51,6 +51,7 @@ public sealed class ShopSkipConfirmationUI : MonoBehaviour
             typeof(Canvas),
             typeof(CanvasScaler),
             typeof(GraphicRaycaster));
+        canvasRoot.transform.SetParent(transform, false);
 
         Canvas canvas = canvasRoot.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
