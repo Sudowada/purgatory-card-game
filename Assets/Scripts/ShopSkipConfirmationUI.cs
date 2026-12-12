@@ -134,7 +134,7 @@ public sealed class ShopSkipConfirmationUI : MonoBehaviour
             20f, TextColor, new Vector2(28f, 0f), new Vector2(450f, 42f),
             TextAlignmentOptions.Left);
 
-        CreateButton(panel, "Confirm", "Yes, start round", GreenColor,
+        CreateButton(panel, "Confirm", "Yes", GreenColor,
             new Vector2(-230f, -145f), () => Finish(true), pixelFont);
         CreateButton(panel, "Return", "No, take me back", BurgundyColor,
             new Vector2(230f, -145f), () => Finish(false), pixelFont);
