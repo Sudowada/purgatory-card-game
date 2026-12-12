@@ -84,14 +84,17 @@ public sealed class ScoringAudioFeedback : MonoBehaviour
         if (string.IsNullOrEmpty(comboName))
             return 0;
 
-        string name = comboName.ToLowerInvariant();
+        string name = comboName.ToLowerInvariant()
+            .Replace(" ", "")
+            .Replace("_", "")
+            .Replace("-", "");
         if (name.Contains("five")) return 8;
         if (name.Contains("four")) return 7;
         if (name.Contains("full")) return 6;
         if (name.Contains("royal")) return 5;
         if (name.Contains("straight") || name.Contains("run")) return 4;
         if (name.Contains("three") || name.Contains("trips")) return 3;
-        if (name.Contains("two pair")) return 2;
+        if (name.Contains("twopair")) return 2;
         if (name.Contains("pair")) return 1;
         return 0;
     }
