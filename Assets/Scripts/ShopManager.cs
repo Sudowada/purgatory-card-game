@@ -154,8 +154,8 @@ public class ShopManager : MonoBehaviour
         if (RelicSystem.Instance == null ||
             !RelicSystem.Instance.HasRelic(RelicType.CoinFlip)) return;
         bool won = Random.value < GetLuckAdjustedChance(0.5f);
-        if (won) SavedFreeRerolls++;
-        Debug.Log(won ? "[Relics] Coin Flip: earned one saved free reroll."
+        if (won) SavedFreeRerolls += 2;
+        Debug.Log(won ? "[Relics] Coin Flip: earned two saved free rerolls."
                       : "[Relics] Coin Flip: no free reroll this battle.");
     }
 
