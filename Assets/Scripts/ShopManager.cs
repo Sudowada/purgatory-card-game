@@ -43,7 +43,6 @@ public class ShopManager : MonoBehaviour
     [Header("Gold")]
     public int   playerGold        = 0;
     public float rareChanceModifier = 0f;
-    private float _luckyPennyRareChanceBonusThisVisit;
     [Header("Luck")]
     [Min(0f)] [Tooltip("Each Luck adds +2% to chance-based relics and +1% Rare shop chance.")]
     public float luck = 0f;
@@ -88,7 +87,6 @@ public class ShopManager : MonoBehaviour
             PaidRerollsThisVisit = 0;
             VisitFreeRerolls = 0;
             tokenGrantedThisVisit = false;
-            _luckyPennyRareChanceBonusThisVisit = 0f;
         }
         shopVisitActive = true;
         GrantVisitTokenIfOwned();
@@ -117,12 +115,6 @@ public class ShopManager : MonoBehaviour
     public void OnEconomyRelicRemoved(RelicType type)
     {
         if (type == RelicType.RerollToken) VisitFreeRerolls = 0;
-        if (type == RelicType.LuckyPenny) _luckyPennyRareChanceBonusThisVisit = 0f;
-    }
-
-    public void OnLuckyPennyRerolled()
-    {
-        _luckyPennyRareChanceBonusThisVisit = Mathf.Min(0.04f, _luckyPennyRareChanceBonusThisVisit + 0.01f);
     }
 
     // Call only after replacement stock has been successfully generated.
@@ -385,15 +377,7 @@ public class ShopManager : MonoBehaviour
         }
         if (allTypes.Count == 0) return null;
         RelicType picked;
-        if (_luckyPennyRareChanceBonusThisVisit > 0f &&
-            Random.value < _luckyPennyRareChanceBonusThisVisit)
-        {
-            var rare = allTypes.Where(t => RelicSystem.GetRarity(t) == RelicRarity.Rare).ToList();
-            picked = rare.Count > 0
-                ? rare[Random.Range(0, rare.Count)]
-                : allTypes[Random.Range(0, allTypes.Count)];
-        }
-        else if (rareChanceModifier > 0f && Random.value < rareChanceModifier)
+        if (rareChanceModifier > 0f && Random.value < rareChanceModifier)
         {
             var premium = allTypes.Where(t => GetUnlockRequirement(t) != null).ToList();
             picked = premium.Count > 0
@@ -521,7 +505,7 @@ public class ShopManager : MonoBehaviour
         // Keep the shop's rarity mix stable across stages, with only a
         // gentle late-run increase in Rare offers.
         float rareWeight = Mathf.Clamp(Mathf.Lerp(0.10f, 0.15f, progress)
-            + rareChanceModifier + _luckyPennyRareChanceBonusThisVisit + Mathf.Max(0f, luck) * 0.01f, 0.05f, 0.70f);
+            + rareChanceModifier + Mathf.Max(0f, luck) * 0.01f, 0.05f, 0.70f);
         float commonWeight = Mathf.Min(0.60f, 1f - rareWeight);
         float roll = Random.value;
         RelicRarity target = roll < rareWeight ? RelicRarity.Rare
