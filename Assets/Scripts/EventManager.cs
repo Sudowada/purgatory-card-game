@@ -22,6 +22,8 @@ public class EventManager : MonoBehaviour
 
     // ── Inspector ─────────────────────────────────────────────────────────────
     [Header("Feedback")]
+    [Tooltip("Show text notices when a card pattern triggers.")]
+    [SerializeField] private bool showEventPopups = false;
     [Tooltip("World-space canvas for event messages. Leave empty to use ShowMessage.")]
     [SerializeField] private TextMeshProUGUI eventMessageText;
 
@@ -406,7 +408,7 @@ public class EventManager : MonoBehaviour
 
     void ShowEventMessage(string msg, bool rare = false)
     {
-        if (GameManager.Instance != null)
+        if (showEventPopups && GameManager.Instance != null)
             GameManager.Instance.ShowMessage(msg);
 
         if (rare && rareSoundEffect != null)

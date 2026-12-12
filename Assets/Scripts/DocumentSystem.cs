@@ -26,6 +26,7 @@ public class DocumentSystem : MonoBehaviour
     [SerializeField] private TextMeshProUGUI documentText;
     [SerializeField] private Button          closeButton;
     [SerializeField] private TMP_FontAsset   documentFont;
+    [SerializeField] private bool showUnlockPopups = false;
 
     void Awake()
     {
@@ -53,6 +54,7 @@ public class DocumentSystem : MonoBehaviour
     {
         if (_unlocked.ContainsKey(docID)) return;
         _unlocked[docID] = text;
+        if (!showUnlockPopups) return;
         _pending.Enqueue((docID, text));
         if (!_showing) ShowNext();
     }
