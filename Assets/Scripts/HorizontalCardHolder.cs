@@ -233,6 +233,7 @@ public class HorizontalCardHolder : MonoBehaviour
         // Keep the Card, Card3DView and interactable scripts alive so their
         // Start methods, data updates and event initialization can finish.
         slot.visible = visible;
+        slot.interactable?.SetHandPresentationVisible(visible);
         slot.interactable?.GetComponent<CardAttackVisuals>()?.SetPresentationVisible(visible);
         foreach (var entry in slot.rendererVisibility)
             if (entry.Key != null) entry.Key.enabled = visible && entry.Value;
