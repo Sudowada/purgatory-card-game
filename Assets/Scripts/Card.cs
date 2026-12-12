@@ -14,6 +14,7 @@ public class Card : MonoBehaviour
     [Header("Card Data")]
     public int    cardValue;    // 1=Ace, 2-10, 11=J, 12=Q, 13=K  (identity, used for combo detection)
     public string cardSuit;     // "♠" "♥" "♦" "♣"
+    [HideInInspector] public bool hasPermanentEffect; // Paint Bottle marker for the future card effect.
 
     /// <summary>Reversed base Points (Ace=14, King=2), plus owned suit/rank
     /// relic bonuses, minus point damage. Does not affect faceValue or diff.</summary>
@@ -24,6 +25,7 @@ public class Card : MonoBehaviour
         15 - cardValue + (RelicSystem.Instance != null
             ? RelicSystem.Instance.GetSuitPointBonus(cardSuit)
               + RelicSystem.Instance.GetRankPointBonus(cardValue)
+              + RelicSystem.Instance.GetPermanentPointBonus(cardValue, cardSuit)
             : 0)
         - pointDamageTaken);
     [HideInInspector] public int pointDamageTaken;

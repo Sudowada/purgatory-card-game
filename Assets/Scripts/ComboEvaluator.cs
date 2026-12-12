@@ -30,7 +30,8 @@ public static class ComboEvaluator
         List<Card> played,
         int enemyCardValue = 0,
         int minimumBase    = 0,
-        int stageNumber    = 1)
+        int stageNumber    = 1,
+        List<Card> heldCards = null)
     {
         if (played == null || played.Count == 0)
             return EmptyResult();
@@ -44,7 +45,8 @@ public static class ComboEvaluator
         int   points       = Mathf.Max(minimumBase, Mathf.FloorToInt(rawPoints * decayMult));
  
         // ── Diff uses faceValue NOT cardValue ─────────────────────────────────
-        int faceSum    = played.Sum(c => RelicSystem.Instance != null ? RelicSystem.Instance.GetEffectiveFaceValue(c) : c.faceValue);
+        int faceSum    = played.Sum(c => RelicSystem.Instance != null
+            ? RelicSystem.Instance.GetEffectiveFaceValue(c, heldCards, played) : c.faceValue);
         int difference = faceSum - enemyCardValue;
  
         // ── Tier lookup ───────────────────────────────────────────────────────

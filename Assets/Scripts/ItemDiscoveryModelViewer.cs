@@ -9,7 +9,8 @@ public sealed class ItemDiscoveryModelViewer : MonoBehaviour, IPointerDownHandle
     private const float StageY = -10000f;
 
     [SerializeField] private int textureResolution = 512;
-    [SerializeField] private float orthographicSize = 5.8f;
+    [SerializeField] private float orthographicSize = 6.4f;
+    [SerializeField, Range(0f, 0.25f)] private float previewWindowExpansion = 0.10f;
     [SerializeField] private float returnSpeed = 8f;
 
     private Camera previewCamera;
@@ -44,6 +45,7 @@ public sealed class ItemDiscoveryModelViewer : MonoBehaviour, IPointerDownHandle
         modelInstance = Instantiate(source, stage.position, baseRotation, stage);
         modelInstance.name = source.name + " (Discovery Preview)";
         DisableGameplayComponents(modelInstance);
+        DisableDistanceCulling(modelInstance);
         SetLayerRecursively(modelInstance.transform, PreviewLayer);
         CenterAndFitModel();
     }
@@ -97,6 +99,7 @@ public sealed class ItemDiscoveryModelViewer : MonoBehaviour, IPointerDownHandle
         }
 
         output.texture = renderTexture;
+        ExpandPreviewWindow();
         output.color = Color.white;
         output.raycastTarget = true;
         output.enabled = false;
@@ -116,6 +119,8 @@ fallbackImage = spriteFallback;
             previewCamera.aspect = 1f;
             previewCamera.nearClipPlane = 0.05f;
             previewCamera.farClipPlane = 20f;
+            // Zero means no per-layer distance culling for the preview camera.
+            previewCamera.layerCullDistances = new float[32];
             previewCamera.cullingMask = 1 << PreviewLayer;
             previewCamera.targetTexture = renderTexture;
             previewCamera.allowHDR = false;
@@ -149,6 +154,25 @@ fallbackImage = spriteFallback;
             fillObject.transform.position = stage.position + new Vector3(-1f, 1f, -1.3f);
             fillObject.transform.SetParent(stage, true);
         }
+    }
+
+    private void ExpandPreviewWindow()
+    {
+        if (output == null || output.rectTransform.parent is not RectTransform parentRect)
+            return;
+
+        RectTransform previewRect = output.rectTransform;
+        previewRect.anchorMin = Vector2.zero;
+        previewRect.anchorMax = Vector2.one;
+        Vector2 expansion = parentRect.rect.size * previewWindowExpansion;
+        previewRect.offsetMin = -expansion;
+        previewRect.offsetMax = expansion;
+    }
+
+    private static void DisableDistanceCulling(GameObject root)
+    {
+        foreach (LODGroup lodGroup in root.GetComponentsInChildren<LODGroup>(true))
+            lodGroup.ForceLOD(0);
     }
 
     private void CenterAndFitModel()
