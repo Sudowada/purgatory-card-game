@@ -43,6 +43,7 @@ public class GameStateManager : MonoBehaviour
     private Quaternion explorationCameraLocalRotation;
 
     private Coroutine cameraMoveRoutine;
+    private bool modalInputLocked;
 
     private void Awake()
     {
@@ -75,6 +76,7 @@ public class GameStateManager : MonoBehaviour
 
     private void Update()
     {
+        if (modalInputLocked) return;
         if (ItemDiscoveryScreen.IsShowing) return;
         if (RadioInteractable.Active != null) return;
         if (!enableDebugToggle) return;
@@ -119,7 +121,7 @@ public class GameStateManager : MonoBehaviour
         bool isCardGame = newState == GameState.CardGame;
 
         if (playerController != null)
-            playerController.enabled = !isCardGame;
+            playerController.enabled = !isCardGame && !modalInputLocked;
 
         SetPlayerVisible(!isCardGame);
 
@@ -174,6 +176,13 @@ public class GameStateManager : MonoBehaviour
     // Shop camera transitions also need to hide the player body while the
     // normal game state remains unchanged.
     public void SetPlayerModelVisible(bool visible) => SetPlayerVisible(visible);
+
+    public void SetModalInputLocked(bool locked)
+    {
+        modalInputLocked = locked;
+        if (playerController != null)
+            playerController.enabled = !locked && CurrentState != GameState.CardGame;
+    }
 
     private IEnumerator MoveCameraToWorldPoint(Vector3 targetPosition, Quaternion targetRotation, bool instant)
     {
