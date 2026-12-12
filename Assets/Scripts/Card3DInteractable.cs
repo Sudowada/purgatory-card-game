@@ -245,6 +245,8 @@ public class Card3DInteractable : MonoBehaviour
     private Quaternion baseRotation;
 
     private bool hasBasePose;
+    private bool isDealing;
+    private bool handPresentationVisible = true;
 
     private Vector3 targetWaveWorldOffset;
 
@@ -489,6 +491,66 @@ public class Card3DInteractable : MonoBehaviour
         baseRotation = rotation;
 
         hasBasePose = true;
+
+    }
+
+    public void SetHandPresentationVisible(bool visible)
+
+    {
+
+        handPresentationVisible = visible;
+
+        if (!visible)
+
+        {
+
+            KillIdleTweens();
+
+            ResetVisualImmediate();
+
+        }
+
+        else if (!isDealing)
+
+        {
+
+            StartIdle();
+
+        }
+
+    }
+
+    public void AnimateDealFromDeck(Vector3 startPosition, Quaternion startRotation, float duration)
+
+    {
+
+        KillVisualTweens();
+
+        transform.DOKill(false);
+
+        isDealing = true;
+
+        PhysicalState = CardPhysicalState.InHand;
+
+        transform.SetPositionAndRotation(startPosition, startRotation);
+
+        float travelTime = Mathf.Max(0.01f, duration);
+
+        Sequence deal = DOTween.Sequence();
+
+        deal.Append(transform.DOMove(basePosition, travelTime).SetEase(Ease.OutCubic));
+
+        deal.Join(transform.DORotateQuaternion(baseRotation, travelTime).SetEase(Ease.OutCubic));
+
+        deal.OnComplete(() =>
+
+        {
+
+            isDealing = false;
+
+            if (handPresentationVisible) StartIdle();
+
+        });
 
     }
 
@@ -2007,7 +2069,7 @@ public class Card3DInteractable : MonoBehaviour
 
     {
 
-        if (!hasBasePose || PhysicalState != CardPhysicalState.InHand)
+        if (isDealing || !hasBasePose || PhysicalState != CardPhysicalState.InHand)
 
             return;
 
@@ -2188,6 +2250,10 @@ public class Card3DInteractable : MonoBehaviour
     {
 
         if (!enableIdle ||
+
+            isDealing ||
+
+            !handPresentationVisible ||
 
             visualRoot == null ||
 
