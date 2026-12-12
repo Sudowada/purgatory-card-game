@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>Shop-only owned relic bar with live 3D previews and an inspect/sell modal.</summary>
+/// <summary>Owned relic bar for shop and battle use.</summary>
 public class OwnedRelicHotbar : MonoBehaviour
 {
     [Range(0, 31)] public int previewLayer = 31;
