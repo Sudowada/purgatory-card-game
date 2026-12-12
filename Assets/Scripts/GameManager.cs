@@ -1035,6 +1035,9 @@ public class GameManager : MonoBehaviour
         card.isDecayed = false;
         CardReturnEffect.SetOnCard(card, returnCardIdentities.Contains(next));
         card.InitCardStats();
+        int startingDecay = RelicSystem.Instance != null
+            ? RelicSystem.Instance.GetStartingDecayStacks(card.faceValue) : 0;
+        if (startingDecay > 0) card.ApplyDecay(startingDecay);
 
         // Refresh 3D card presentation immediately after assigning the first dealt
         // card (and every replacement), before the animation makes it visible.
@@ -1103,11 +1106,14 @@ public class GameManager : MonoBehaviour
             swappedCard.cardValue = 11;
         }
         RelicSystem.Instance?.OnCardsCommittedForScoring(toPlay);
+        var gamblerFaceValues = RelicSystem.Instance?.PrepareGamblerTouchFaceDouble(toPlay);
         ComboResult result = ComboEvaluator.Evaluate(toPlay, currentEnemyCard, minimumBase, stageNumber, handHolder != null ? handHolder.cards : null);
+        RelicSystem.Instance?.RestoreGamblerTouchFaceValues(gamblerFaceValues);
         if (swappedCard != null)
             swappedCard.cardValue = originalValue;
         if (RelicSystem.Instance != null)
         {
+            RelicSystem.Instance.OnThreeOfAKindPlayed(result.combo);
             result.finalScore = RelicSystem.Instance.ApplyRelicModifiers(result, true, handHolder != null ? handHolder.cards : null);
             RelicSystem.Instance.OnSingleCardPlayed(toPlay.Count);
             RelicSystem.Instance.OnCardsPlayed(toPlay);
@@ -1213,11 +1219,14 @@ public class GameManager : MonoBehaviour
             swappedCard.cardValue = 11;
         }
         RelicSystem.Instance?.OnCardsCommittedForScoring(toPlay);
+        var gamblerFaceValues = RelicSystem.Instance?.PrepareGamblerTouchFaceDouble(toPlay);
         ComboResult result = ComboEvaluator.Evaluate(toPlay, currentEnemyCard, minimumBase, stageNumber, handHolder != null ? handHolder.cards : null);
+        RelicSystem.Instance?.RestoreGamblerTouchFaceValues(gamblerFaceValues);
         if (swappedCard != null)
             swappedCard.cardValue = originalValue;
         if (RelicSystem.Instance != null)
         {
+            RelicSystem.Instance.OnThreeOfAKindPlayed(result.combo);
             result.finalScore = RelicSystem.Instance.ApplyRelicModifiers(result, true, handHolder != null ? handHolder.cards : null);
             RelicSystem.Instance.OnSingleCardPlayed(toPlay.Count);
             RelicSystem.Instance.OnCardsPlayed(toPlay);
