@@ -26,7 +26,7 @@ public enum RelicType
     CouponStub, LuckyPenny, LooseThread, Scorecard, PennyJar, InterestSlip,
     BrokenVase, PunchedTicket, TinySeesaw, BarbedWire, BrokenGlasses,
     FourLeafClover, RabbitsFoot, Horseshoe, PaintBottle,
-    RoyalEcho, RaisedKnuckle, Reliquary, EggTimer, CrushedCan, CommonCoffer, Pacifier, BurningMatch, GoldenEgg, WaxSeal, WornBookmark, GoldPocketwatch, BramsPhoto, Snowball, BrokenWatch, FineChina, Battery,
+    RoyalEcho, RaisedKnuckle, Reliquary, EggTimer, CrushedCan, CommonCoffer, Pacifier, BurningMatch, GoldenEgg, WaxSeal, WornBookmark, GoldPocketwatch, BramsPhoto, Snowball, BrokenWatch, FineChina, Battery, Cerberus, GamblersTouch, RottingFlesh, DeadFly,
 }
 public enum RelicRarity { Common, Uncommon, Rare, Legendary }
 
@@ -73,6 +73,7 @@ public class RelicSystem : MonoBehaviour
     private int _goldenEggRoundsRemaining;
     private bool _goldenEggJustAdded;
     private int _snowballPairStreak;
+    private bool _gamblerDoublePointsPending;
     private bool _batteryPending;
     private bool _batteryUsedThisBattle;
     private int _batteryStoredPoints;
@@ -159,6 +160,42 @@ public class RelicSystem : MonoBehaviour
         _crackedAbacusCurrentMult = options[Random.Range(0, options.Length)];
     }
 
+    public List<(Card card, int faceValue)> PrepareGamblerTouchFaceDouble(List<Card> cards)
+    {
+        _gamblerDoublePointsPending = false;
+        var originals = new List<(Card card, int faceValue)>();
+        if (!HasRelic(RelicType.GamblersTouch) || cards == null || ShopManager.Instance == null ||
+            Random.value >= ShopManager.Instance.GetLuckAdjustedChance(0.25f))
+            return originals;
+
+        foreach (Card card in cards.Where(c => c != null))
+        {
+            originals.Add((card, card.faceValue));
+            card.faceValue = (int)System.Math.Min(int.MaxValue, (long)card.faceValue * 2L);
+        }
+        _gamblerDoublePointsPending = originals.Count > 0;
+        return originals;
+    }
+
+    public void RestoreGamblerTouchFaceValues(List<(Card card, int faceValue)> originals)
+    {
+        if (originals == null) return;
+        foreach (var item in originals)
+            if (item.card != null) item.card.faceValue = item.faceValue;
+    }
+
+    public void OnThreeOfAKindPlayed(ComboType actualCombo)
+    {
+        if (HasRelic(RelicType.Cerberus) && actualCombo == ComboType.ThreeOfAKind &&
+            ShopManager.Instance != null)
+            ShopManager.Instance.luck += 1f;
+    }
+
+    public int GetStartingDecayStacks(int faceValue)
+    {
+        return HasRelic(RelicType.RottingFlesh) ? Mathf.FloorToInt(Mathf.Max(0, faceValue) * 0.5f) : 0;
+    }
+
     public void OnCardDrawn()
     {
         if (!HasRelic(RelicType.CardCycler)) return;
@@ -206,6 +243,7 @@ public class RelicSystem : MonoBehaviour
         {
             RelicType.CardCycler => $"Current: +{_cardsDrawnWithCycler / 4} Mult",
             RelicType.LoadedDice => $"Current: +{LoadedDiceMult:0.##} Mult",
+            RelicType.LuckyPenny => $"Current: +{(ShopManager.Instance != null ? ShopManager.Instance.luck * 60f : 0f):0.##} Points",
             RelicType.Ledger => $"Current: +{_ledgerBonusMult:0.##} Mult",
             RelicType.SmallMult => $"Current: +{_crackedAbacusCurrentMult} Mult",
             RelicType.DiscardMult => $"Current: +{_discardCountThisBattle * 6} Mult",
@@ -266,12 +304,10 @@ public class RelicSystem : MonoBehaviour
     {
         if (HasRelic(RelicType.LoadedDice))
         {
-            LoadedDiceMult += 2f;
+            LoadedDiceMult += 6f;
             Debug.Log($"[Relics] Loaded Dice now gives +{LoadedDiceMult:0} Mult.");
         }
         if (HasRelic(RelicType.PennyJar)) ShopManager.Instance?.AddGold(1);
-        if (HasRelic(RelicType.LuckyPenny))
-            ShopManager.Instance?.OnLuckyPennyRerolled();
     }
 
     public static RelicRarity GetRarity(RelicType type)
@@ -321,7 +357,11 @@ public class RelicSystem : MonoBehaviour
             case RelicType.Snowball:
             case RelicType.FineChina: return RelicRarity.Common;
             case RelicType.BramsPhoto:
-            case RelicType.BrokenWatch: return RelicRarity.Uncommon;
+            case RelicType.BrokenWatch:
+            case RelicType.Cerberus:
+            case RelicType.DeadFly: return RelicRarity.Uncommon;
+            case RelicType.GamblersTouch: return RelicRarity.Rare;
+            case RelicType.RottingFlesh: return RelicRarity.Legendary;
             case RelicType.FourLeafClover:
             case RelicType.RabbitsFoot: return RelicRarity.Common;
             case RelicType.PaintBottle: return RelicRarity.Rare;
@@ -422,6 +462,8 @@ public class RelicSystem : MonoBehaviour
         }
         if (type == RelicType.FourLeafClover && ShopManager.Instance != null)
             ShopManager.Instance.luck = Mathf.Max(0f, ShopManager.Instance.luck - 4f);
+        if (type == RelicType.GamblersTouch && ShopManager.Instance != null)
+            ShopManager.Instance.luck = Mathf.Max(0f, ShopManager.Instance.luck - 1f);
         if (type == RelicType.BurningMatch) { _burningMatchCurrentMult = 0; _burningMatchJustAdded = false; }
         ShopManager.Instance?.OnEconomyRelicRemoved(type);
         if (earnedMult.TryGetValue(type, out float earned))
@@ -519,6 +561,8 @@ public class RelicSystem : MonoBehaviour
         }
         if (type == RelicType.FourLeafClover && ShopManager.Instance != null)
             ShopManager.Instance.luck += 4f;
+        if (type == RelicType.GamblersTouch && ShopManager.Instance != null)
+            ShopManager.Instance.luck += 1f;
         if (type == RelicType.BurningMatch) { _burningMatchCurrentMult = 20; _burningMatchJustAdded = true; }
         if (type == RelicType.SmallMult) RollCrackedAbacus();
         if (type == RelicType.CardCycler) RefreshCardCyclerDescription();
@@ -762,8 +806,31 @@ public class RelicSystem : MonoBehaviour
                     : " | POKER CHIP: TAILS 0 PENALTY";
             }
             result.finalScore = score;
+            _gamblerDoublePointsPending = false;
             return score;
         }
+        if (consumeOneShotEffects && HasRelic(RelicType.GamblersTouch) && ShopManager.Instance != null &&
+            Random.value < ShopManager.Instance.GetLuckAdjustedChance(0.25f))
+        {
+            ComboType[] rolls = System.Enum.GetValues(typeof(ComboType)).Cast<ComboType>()
+                .Where(c => c != ComboType.HighCard).ToArray();
+            ComboType rolledCombo = rolls[Random.Range(0, rolls.Length)];
+            result.combo = rolledCombo;
+            result.additiveMult += rolledCombo switch
+            {
+                ComboType.Pair => 2f,
+                ComboType.TwoPair => 2.8f,
+                ComboType.ThreeOfAKind => 6f,
+                ComboType.AscendingRun => 4f,
+                ComboType.AllRoyals => 1.5f,
+                ComboType.FullHouse => 2f,
+                ComboType.FourOfAKind => 2.5f,
+                ComboType.FiveOfAKind => 4f,
+                _ => 0f
+            };
+            result.description += $" | GAMBLER’S TOUCH: {rolledCombo}";
+        }
+
         bool bentRulerStackThisHand = HasRelic(RelicType.BentRuler) && result.difference >= 1 && result.difference <= 3;
         if (bentRulerStackThisHand && consumeOneShotEffects)
             GainMult(RelicType.BentRuler, 0.1f);
@@ -789,6 +856,10 @@ public class RelicSystem : MonoBehaviour
             }
             if (HasRelic(RelicType.WaxSeal) && cards.Count > 0)
                 result.points += 30;
+            if (HasRelic(RelicType.DeadFly))
+                addMult += cards.Sum(c => c != null ? c.decayLevel * 4f : 0f);
+            if (HasRelic(RelicType.RottingFlesh))
+                addMult += cards.Sum(c => c == null ? 0f : c.isDecayed ? 60f : c.decayLevel > 0 ? 30f : 0f);
             if (HasRelic(RelicType.BramsPhoto) && cards.Any(c => c != null && c.cardValue == 13) &&
                 cards.Any(c => c != null && c.cardValue == 12)) result.points += 60;
             if (HasRelic(RelicType.FineChina))
@@ -809,6 +880,8 @@ public class RelicSystem : MonoBehaviour
             if (HasRelic(RelicType.LooseThread) && cards.Where(c => c != null).GroupBy(c => c.cardSuit).Any(g => g.Count() >= 2))
                 addMult += 2f;
         }
+        if (HasRelic(RelicType.LuckyPenny) && ShopManager.Instance != null)
+            result.points += Mathf.RoundToInt(ShopManager.Instance.luck * 60f);
         if (HasRelic(RelicType.DiscardMult)) addMult += _discardCountThisBattle * 6f;
         if (consumeOneShotEffects && HasRelic(RelicType.RationTicket) &&
             result.difference >= 1 && result.difference <= 2)
@@ -937,6 +1010,12 @@ public class RelicSystem : MonoBehaviour
             if (consumeOneShotEffects) _goldenCardInPlay = false;
         }
         // ── Store back for HUD display ────────────────────────────────────────
+        if (_gamblerDoublePointsPending)
+        {
+            result.points = (int)System.Math.Min(int.MaxValue, (long)result.points * 2L);
+            result.description += " | GAMBLER’S TOUCH: DOUBLE POINTS";
+            _gamblerDoublePointsPending = false;
+        }
         if (HasRelic(RelicType.Battery) && consumeOneShotEffects && !_batteryUsedThisBattle)
         {
             _batteryStoredPoints = result.points;
@@ -1005,13 +1084,13 @@ public class RelicSystem : MonoBehaviour
     public static Relic MakeRelicStatic(RelicType type) => type switch
     {
         RelicType.LoadedDice => new Relic(type, RelicCategory.ScalingMultiplier,
-            "Loaded Dice", "+2 Mult per shop reroll, including free ones.",
+            "Loaded Dice", "+6 Mult per shop reroll, including free ones.",
             "Every second chance carries a weight."),
         RelicType.RerollToken => new Relic(type, RelicCategory.RuleChanger,
             "Reroll Token", "One free reroll per shop visit. Expires when you leave.",
             "Present this for another chance."),
         RelicType.CoinFlip => new Relic(type, RelicCategory.RuleChanger,
-            "Coin Flip", "After each battle: 50% chance for a free reroll; +2% per <color=#45D37A>Luck</color>.",
+            "Coin Flip", "After each battle: 50% chance for 2 free rerolls; +2% per <color=#45D37A>Luck</color>.",
             "Heads, you get another chance."),
         RelicType.FourLeafClover => new Relic(type, RelicCategory.ScalingMultiplier,
             "Four-Leaf Clover", "+4 <color=#45D37A>Luck</color>."),
@@ -1055,6 +1134,14 @@ public class RelicSystem : MonoBehaviour
             "Fine China", "+40 Points per Queen played."),
         RelicType.Battery => new Relic(type, RelicCategory.CardManipulation,
             "Battery", "Once per battle: bank a hand’s Points and Mult for the next hand."),
+        RelicType.Cerberus => new Relic(type, RelicCategory.ScalingMultiplier,
+            "Cerberus", "+1 <color=#45D37A>Luck</color> per Three of a Kind played."),
+        RelicType.GamblersTouch => new Relic(type, RelicCategory.RiskChallenge,
+            "Gambler’s Touch", "+1 <color=#45D37A>Luck</color>. 25%: random combo; 25%: double face and Points. Luck boosts odds."),
+        RelicType.RottingFlesh => new Relic(type, RelicCategory.RiskChallenge,
+            "Rotting Flesh", "Cards start half-rotted. Partially decayed: +30 Mult; fully rotted: +60 Mult."),
+        RelicType.DeadFly => new Relic(type, RelicCategory.DecayManipulation,
+            "Dead Fly", "+4 Mult per decay stack played."),
         RelicType.PokerChip => new Relic(type, RelicCategory.RiskChallenge,
             "Poker Chip",
             "50% chance: x2 score or 0. +2% per <color=#45D37A>Luck</color> (max 95%).",
@@ -1171,7 +1258,7 @@ public class RelicSystem : MonoBehaviour
         RelicType.BarbedThimble    => new Relic(type, RelicCategory.ScalingMultiplier, "Barbed Thimble",  "+1 Mult per attack blocked. Perfect block: +6 Mult.", "The thorns remember."),
         RelicType.TailorsNeedle    => new Relic(type, RelicCategory.ComboEngine,       "Tailor's Needle",  "+4 Mult if all played cards share a suit.", "A stitch in time."),
         RelicType.CouponStub       => new Relic(type, RelicCategory.RuleChanger,       "Coupon Stub",      "First paid reroll each shop: -1 gold (min 1).", "One more pull, for less."),
-        RelicType.LuckyPenny       => new Relic(type, RelicCategory.RuleChanger,       "Lucky Penny",      "Each reroll: +1% Rare chance on later rerolls this shop (max +4%).", "Luck likes another try."),
+        RelicType.LuckyPenny       => new Relic(type, RelicCategory.RuleChanger,       "Lucky Penny",      "+60 Points per <color=#45D37A>Luck</color>.", "Luck turns into score."),
         RelicType.LooseThread      => new Relic(type, RelicCategory.ComboEngine,       "Loose Thread",     "+2 Mult if 2+ played cards share a suit.", "The pattern is coming apart."),
         RelicType.Scorecard        => new Relic(type, RelicCategory.ComboEngine,       "Scorecard",        "Win by 1–3: +10 Points permanently to played cards.", "Every narrow win counts."),
         RelicType.PennyJar        => new Relic(type, RelicCategory.ScalingMultiplier, "Penny Jar", "+1 gold per reroll.", "It never stays empty."),
