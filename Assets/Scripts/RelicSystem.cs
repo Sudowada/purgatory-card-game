@@ -243,7 +243,6 @@ public class RelicSystem : MonoBehaviour
         {
             RelicType.CardCycler => $"Current: +{_cardsDrawnWithCycler / 4} Mult",
             RelicType.LoadedDice => $"Current: +{LoadedDiceMult:0.##} Mult",
-            RelicType.LuckyPenny => $"Current: +{(ShopManager.Instance != null ? ShopManager.Instance.luck * 60f : 0f):0.##} Points",
             RelicType.Ledger => $"Current: +{_ledgerBonusMult:0.##} Mult",
             RelicType.SmallMult => $"Current: +{_crackedAbacusCurrentMult} Mult",
             RelicType.DiscardMult => $"Current: +{_discardCountThisBattle * 6} Mult",
@@ -1137,9 +1136,9 @@ public class RelicSystem : MonoBehaviour
         RelicType.Cerberus => new Relic(type, RelicCategory.ScalingMultiplier,
             "Cerberus", "+1 <color=#45D37A>Luck</color> per Three of a Kind played."),
         RelicType.GamblersTouch => new Relic(type, RelicCategory.RiskChallenge,
-            "Gambler’s Touch", "+1 <color=#45D37A>Luck</color>. 25%: random combo; 25%: double face and Points. Luck boosts odds."),
+            "Gambler’s Touch", "+1 <color=#45D37A>Luck</color>. 25%: random combo; 25%: x2 face and Points. Luck boosts odds."),
         RelicType.RottingFlesh => new Relic(type, RelicCategory.RiskChallenge,
-            "Rotting Flesh", "Cards start half-rotted. Partially decayed: +30 Mult; fully rotted: +60 Mult."),
+            "Rotting Flesh", "Start with half face-value decay. Partial: +30 Mult; fully rotted: +60 Mult."),
         RelicType.DeadFly => new Relic(type, RelicCategory.DecayManipulation,
             "Dead Fly", "+4 Mult per decay stack played."),
         RelicType.PokerChip => new Relic(type, RelicCategory.RiskChallenge,
@@ -1348,7 +1347,7 @@ public class RelicSystem : MonoBehaviour
                                            has(RelicType.LuckyPenny) ? "Synergy: Luck boosts gambles and Points" : "",
             RelicType.RottingFlesh => has(RelicType.DeadFly) ? "Synergy: Decay adds Points and Mult" :
                                           has(RelicType.SootRag) ? "Synergy: Decay adds Points and Mult" :
-                                          has(RelicType.Ledger) ? "Synergy: Rot adds +Mult and Mult" :
+                                          has(RelicType.Ledger) ? "Synergy: Rot adds +Mult per card" :
                                           has(RelicType.DoubleDecay) ? "Synergy: More decay, more Mult" : "",
             RelicType.DeadFly => has(RelicType.RottingFlesh) ? "Synergy: Decay adds Points and Mult" :
                                     has(RelicType.SootRag) ? "Synergy: Decay adds Points and Mult" :
